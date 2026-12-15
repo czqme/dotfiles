@@ -11,10 +11,10 @@ else
   warn 'Vault is not mounted.'
 fi
 
-if [ -L "$HOME/.ssh" ] && [ "$(readlink "$HOME/.ssh")" = /Volumes/Vault/mac-state/ssh ] && [ -d "$HOME/.ssh" ]; then
-  printf 'OK: SSH points to the configured Vault directory.\n'
+if [ -d "$HOME/.ssh" ] && [ ! -L "$HOME/.ssh" ]; then
+  printf 'OK: SSH is a local directory (credentials and connectivity not verified).\n'
 else
-  warn 'SSH is not linked to the available Vault SSH directory.'
+  warn 'Restore SSH manually to a local ~/.ssh directory; chezmoi does not manage it.'
 fi
 
 if command -v git >/dev/null; then

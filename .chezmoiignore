@@ -4,6 +4,10 @@ AGENTS.md
 install.sh
 docs
 scripts
-{{ if ne .chezmoi.os "darwin" }}
+# SSH is restored manually and remains local on every platform.
 .ssh
+.ssh/**
+{{ if ne .chezmoi.os "darwin" }}
+.config/spotlight
+.local/bin/spotlight-volumes
 {{ end }}

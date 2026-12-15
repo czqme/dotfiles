@@ -1,0 +1,4 @@
+# Enable Spotlight indexing for these volume UUIDs, one per line.
+# Find a UUID with: diskutil info /Volumes/<name>
+# vault: keep identifying this disk even after a rename or remount.
+BFD7CCE0-EEE0-4E19-A20E-AAD6AA6741DC

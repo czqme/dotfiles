@@ -17,8 +17,8 @@ bash scripts/restore-macos.sh
 bash scripts/restore-macos.sh --apps
 ```
 
-脚本会安装软件、应用配置并恢复已登记的链接（目前包括 SSH），但不会搬迁数据、推送代码或抹盘。
-首次恢复前，需确保外盘已有 `/Volumes/Vault/mac-state/ssh`。
+脚本会安装软件、应用配置并恢复已登记的链接，但不会搬迁数据、推送代码或抹盘。
+SSH 由用户手动恢复到本地 `~/.ssh` 目录；chezmoi 不管理或覆盖该目录，也不要求 SSH 软链接。
 已有系统上运行前，先用 `chezmoi diff` 检查本机配置与仓库的差异。
 
 ## 平时检查

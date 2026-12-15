@@ -158,3 +158,9 @@ eval "$(mise activate zsh)"
 
 eval "$(zoxide init zsh --cmd cd)"
 
+# oMLX: CLI shim path begin
+case ":$PATH:" in
+  *":$HOME/.omlx/bin:"*) ;;
+  *) export PATH="$HOME/.omlx/bin:$PATH" ;;
+esac
+# oMLX: CLI shim path end

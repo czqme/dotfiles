@@ -1,0 +1,12 @@
+{{ if eq .chezmoi.os "darwin" -}}
+#!/bin/bash
+set -euo pipefail
+
+# Preserve the native Modifier Keys setting observed on this Mac.
+# This owns the mapping array for this keyboard entry, not every keyboard.
+# -currentHost writes for the destination Mac without storing its host UUID.
+# USB HID usage page 0x07: Caps Lock 0x39 -> Right Control 0xe4.
+/usr/bin/defaults -currentHost write -g \
+  com.apple.keyboard.modifiermapping.alt_handler_id-49 -array \
+  '<dict><key>HIDKeyboardModifierMappingSrc</key><integer>30064771129</integer><key>HIDKeyboardModifierMappingDst</key><integer>30064771300</integer></dict>'
+{{ end -}}

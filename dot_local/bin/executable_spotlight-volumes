@@ -1,0 +1,68 @@
+#!/bin/bash
+# Manage only indexing for explicitly listed disks; never erase their indexes.
+set -euo pipefail
+export LC_ALL=C
+
+mode="${1:---status}"
+case "$mode" in
+  --status|--apply|--apply-noninteractive) ;;
+  *) printf 'Usage: spotlight-volumes [--status|--apply|--apply-noninteractive] [config-file]\n' >&2; exit 2 ;;
+esac
+if [ "$#" -gt 2 ]; then exit 2; fi
+if [ "$(uname -s)" != Darwin ]; then
+  printf 'SKIP: Spotlight is only available on macOS.\n'
+  exit 0
+fi
+config="${2:-$HOME/.config/spotlight/volumes}"
+[ -f "$config" ] || { printf 'Missing config: %s\n' "$config" >&2; exit 1; }
+
+# Validate the whole file before changing any volume.
+uuids=()
+while IFS= read -r uuid || [ -n "$uuid" ]; do
+  case "$uuid" in ''|\#*) continue ;; esac
+  if [[ ! "$uuid" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]]; then
+    printf 'Invalid volume UUID: %s\n' "$uuid" >&2
+    exit 2
+  fi
+  uuids+=("$uuid")
+done < "$config"
+
+result=0
+for uuid in ${uuids[@]+"${uuids[@]}"}; do
+  if ! info=$(/usr/sbin/diskutil info -plist "$uuid" 2>/dev/null); then
+    printf 'SKIP: volume %s unavailable (disconnected or diskutil inaccessible).\n' "$uuid"
+    continue
+  fi
+  actual=$(printf '%s' "$info" | /usr/bin/plutil -extract VolumeUUID raw -o - -)
+  if [ "$(printf '%s' "$actual" | tr '[:lower:]' '[:upper:]')" != "$(printf '%s' "$uuid" | tr '[:lower:]' '[:upper:]')" ]; then
+    printf 'ERROR: volume identity mismatch for %s.\n' "$uuid" >&2
+    result=1
+    continue
+  fi
+  mountpoint=$(printf '%s' "$info" | /usr/bin/plutil -extract MountPoint raw -o - - 2>/dev/null) || mountpoint=''
+  if [ -z "$mountpoint" ]; then
+    printf 'SKIP: volume %s is not mounted.\n' "$uuid"
+    continue
+  fi
+  status=$(/usr/bin/mdutil -s "$mountpoint" 2>&1) || status="ERROR: $status"
+  printf '%s\n' "$status"
+  case "$status" in
+    *'Indexing enabled.'*) continue ;;
+  esac
+  if [ "$mode" = --status ]; then result=1; continue; fi
+  case "$status" in
+    *'Indexing disabled.'*|*'Indexing and searching disabled.'*) ;;
+    *) printf 'CHECK: unrecognized indexing state; leaving %s unchanged.\n' "$mountpoint" >&2; result=1; continue ;;
+  esac
+  sudo_option=''
+  if [ "$mode" = --apply-noninteractive ]; then sudo_option=-n; fi
+  if /usr/bin/sudo ${sudo_option:+"$sudo_option"} /usr/bin/mdutil -i on "$mountpoint"; then
+    status=$(/usr/bin/mdutil -s "$mountpoint" 2>&1) || status="ERROR: $status"
+    printf '%s\n' "$status"
+    case "$status" in *'Indexing enabled.'*) ;; *) result=1 ;; esac
+  else
+    printf 'CHECK: enable indexing from your terminal: ~/.local/bin/spotlight-volumes --apply\n' >&2
+    result=1
+  fi
+done
+exit "$result"

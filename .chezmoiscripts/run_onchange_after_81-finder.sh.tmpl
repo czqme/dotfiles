@@ -1,0 +1,10 @@
+{{ if eq .chezmoi.os "darwin" -}}
+#!/bin/bash
+set -euo pipefail
+
+# Default to List view; existing per-folder view choices can override this.
+/usr/bin/defaults write com.apple.finder FXPreferredViewStyle -string Nlsv
+/usr/bin/defaults write com.apple.finder ShowStatusBar -bool true
+
+# Do not restart Finder during restore: it may be copying files.
+{{ end -}}

@@ -1,0 +1,7 @@
+{{ if eq .chezmoi.os "darwin" -}}
+#!/bin/bash
+# Retry on each apply, including after a previously disconnected disk returns.
+if ! "$HOME/.local/bin/spotlight-volumes" --apply-noninteractive; then
+  printf 'Spotlight configuration needs attention; other chezmoi configuration was not blocked.\n' >&2
+fi
+{{ end -}}

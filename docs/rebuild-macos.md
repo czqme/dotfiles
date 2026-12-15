@@ -1,7 +1,7 @@
 # macOS 恢复约定
 
 目标：重装后通过 chezmoi 恢复工作环境，重新连接外盘中的长期数据。
-SSH 已按此约定迁移；其他数据尚未全部迁移。
+SSH 使用手动恢复的本地目录；其他数据按各工具的恢复约定处理。
 
 ## 数据放在哪里
 
@@ -41,20 +41,65 @@ mise 当前使用 `latest`，所以能重建工具种类，但不是固定版本
 7. 运行 `bash scripts/check-rebuild.sh`，处理报告并记录尚需手动恢复的项目。
 
 恢复脚本会触发现有 chezmoi 安装脚本，包括 Homebrew、iTerm2 和 Oh My Zsh 外部资源。
-它不会迁移数据，但会恢复已登记的链接（目前包括 SSH）。未在全新 macOS 上完成恢复演练前，不声称一键恢复已验证。
+它不会迁移数据，但会恢复已登记的链接；SSH 不在其管理范围内。未在全新 macOS 上完成恢复演练前，不声称一键恢复已验证。
 
 ## SSH
 
-- `~/.ssh` 链接到 `/Volumes/Vault/mac-state/ssh`，由仓库中的 `symlink_dot_ssh` 管理。
-- 密钥、SSH 配置和 known_hosts 只保存在外盘，仓库里仅有链接地址。
-- `~/.ssh/agent` 链接到当前用户的 `~/.local/state/ssh-agent`，运行时 socket 留在系统盘。
-  恢复前置脚本会创建本地运行目录，不会复制旧 socket。
-- 先挂载 Vault 并确认 SSH 数据存在，再运行恢复脚本。恢复不会生成或覆盖密钥。
-- 如果新系统用户名变化，需要先调整外盘 `ssh/agent` 链接到新用户的本地运行目录；
-  前置检查会拒绝不匹配的路径。
-- 原系统盘文件保留在 `~/.ssh.local-backup-<时间>`，验证连接成功后再自行清理。
-- 迁移时 Vault 未启用磁盘加密，并处于忽略所有权状态。已设置目录 700、私钥和配置 600，
-  但这不等于磁盘加密。启用磁盘所有权需要管理员权限，尚未完成。
+- `~/.ssh` 使用本地普通目录，由用户从可信备份手动复制恢复。
+- chezmoi 忽略 `.ssh` 及其内容，不创建外盘链接，也不复制、覆盖或提交密钥、SSH 配置和 known_hosts。
+- 不再要求 `/Volumes/Vault/mac-state/ssh` 或 `~/.ssh/agent` 指向特定位置；SSH 不依赖 Vault 挂载。
+- SSH agent 按本机实际配置使用，不由恢复脚本创建或重定向运行目录。
+- 恢复后自行确认目录权限为 700、私钥和配置权限为 600，并验证所需 SSH 连接。
+- 旧外盘副本和本地备份保留，确认新目录及连接正常后再自行清理；仓库不自动迁移或删除这些数据。
+
+## 键盘修饰键
+
+- `run_onchange_after_80-keyboard-modifiers.sh.tmpl` 保存本机已有的原生设置：
+  Caps Lock → 右 Control（USB HID `0x700000039` → `0x7000000e4`）。
+- 通过 `defaults -currentHost` 写入目标 Mac 的偏好，不提交整个全局偏好或主机 UUID。
+  首次恢复及脚本内容变化时由 chezmoi 应用，日常重复 apply 不强制覆盖手动修改。
+- 脚本管理 `com.apple.keyboard.modifiermapping.alt_handler_id-49` 的完整映射数组，
+  当前只有 Caps Lock 这一项。若要为这个键盘增加其他映射，需一起更新脚本。
+  其他键盘可能使用不同偏好键，不保证这条记录适用于所有型号。
+- 恢复后在「系统设置 → 键盘 → 键盘快捷键 → 修饰键」确认所选键盘的 Caps Lock 为 Control。
+  若设置未立即反映到键盘，可重新连接键盘或注销后登录，再验证组合键。
+- 不改变输入法列表或输入法快捷键，不安装 hidutil 后台任务。
+  若仍遇到 Caps Lock 切换输入法，检查「键盘 → 文本输入 → 编辑」中的 Caps Lock 切换选项。
+
+参考：[Apple：更改修饰键行为](https://support.apple.com/guide/mac-help/mchlp1011/mac)。
+
+## Finder
+
+- `run_onchange_after_81-finder.sh.tmpl` 在首次恢复或脚本变化时设置：
+  默认列表视图（`FXPreferredViewStyle=Nlsv`），显示状态栏（`ShowStatusBar=true`）。
+- 只写入这两个偏好，不复制整个 Finder plist，不自动重启 Finder，以免打断文件操作。
+  若窗口尚未反映设置，可重新打开窗口；仍未更新时，等文件操作结束后重新启动 Finder。
+- 已有文件夹可以保存自己的视图，优先于默认值。脚本不会删除 `.DS_Store`；
+  需要时在该文件夹按 `⌘2` 切到列表视图，用 `⌘J` 检查「始终以列表视图打开」。
+- 状态栏可用 `⌘/` 手动切换。
+
+参考：[Apple：Finder 文件夹视图](https://support.apple.com/guide/mac-help/mchldaafb302/mac)。
+
+## Spotlight
+
+- `~/.config/spotlight/volumes` 保存需要开启索引的卷 UUID，每行一个，`#` 开头为注释。
+  已登记 vault；按 UUID 识别，不依赖 `/Volumes/vault` 的名字或 ` 1` 后缀。
+  更换或重新格式化磁盘后，通过 `diskutil info /Volumes/<卷名>` 获取新 UUID 并更新配置。
+- 每次 `chezmoi apply` 的 after 脚本检查已挂载的目标卷，仅在索引关闭时尝试开启。
+  已开启时不写入；未连接时跳过，不创建挂载目录，也不挂载磁盘。
+  无法查询磁盘时也会明确报告跳过，不代表验证成功。
+- 自动执行使用 `sudo -n`，不等待密码；权限不足时打印提示，不阻断其余配置恢复。
+  从本机终端执行 `~/.local/bin/spotlight-volumes --apply` 可按需输入管理员密码。
+- 查看状态：`~/.local/bin/spotlight-volumes --status`。重新连接磁盘后可再次执行 `--apply`；
+  没有安装后台任务。脚本不删除或重建索引，不注册/启动应用，也不修改隐私排除项。
+- 删除 UUID 行只停止管理该卷，不会关闭它已有的索引。
+- 搜索结果类别、应用是否显示及搜索隐私目录，在「系统设置 → Spotlight」中调整。
+  不同步整个 `com.apple.Spotlight.plist`，其中包含本机运行状态且不同 macOS 版本结构不同。
+  确保应用类别开启，外置盘及其 Applications 目录未被排除。
+- 搜索结果异常时，可按 Apple 文档将相应目录加入搜索隐私，再移除以触发重建；
+  不把重建索引设成日常恢复步骤。
+
+参考：[Apple Spotlight 索引与设置](https://support.apple.com/en-us/102321)、本机 `man mdutil`。
 
 ## 持久数据迁移方式
 
@@ -85,11 +130,11 @@ Codex 的目标可采用 `~/.codex` → `/Volumes/Vault/mac-state/codex`，但�
 
 ## 已知缺口
 
-- SSH 已迁移并保留原件；Codex 将在最后退出后备份。
+- SSH 已手动复制到本地；仍需独立验证凭据、连接及备份。
 - 当前仓库还没有接管所有个人配置，不能直接将全部 `~/.config` 加入 Git。
 - macOS 登录、钥匙串、应用沙盒与系统授权不由 chezmoi 完整恢复。
 - iTerm2 的 AppSupport 条目目前只链接到本机 Library，不代表其数据已备份。
-- SSH 迁移已应用到当前 Home；其他数据未迁移，Git 未提交或推送。
+- 其他工具的数据恢复状态需逐项确认；修改仓库不代表已应用、提交或推送。
 
 参考：[chezmoi 脚本](https://www.chezmoi.io/user-guide/use-scripts-to-perform-actions/)、
 [声明式安装软件](https://www.chezmoi.io/user-guide/advanced/install-packages-declaratively/)。
