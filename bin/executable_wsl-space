@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Show VHDX file size, Linux used space, and their arithmetic difference."""
+
+import json
+import os
+import subprocess
+import sys
+
+
+POWERSHELL_QUERY = r"""
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
+$disks = @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss' |
+    ForEach-Object {
+        $distro = Get-ItemProperty $_.PSPath
+        $path = Join-Path $distro.BasePath 'ext4.vhdx'
+        if (Test-Path -LiteralPath $path) {
+            [pscustomobject]@{
+                Name = $distro.DistributionName
+                Bytes = (Get-Item -LiteralPath $path).Length
+            }
+        }
+    })
+ConvertTo-Json -InputObject $disks -Compress
+"""
+
+
+def main():
+    distro = os.environ.get("WSL_DISTRO_NAME")
+    if not distro:
+        raise RuntimeError("WSL_DISTRO_NAME is missing. Run this script in a WSL terminal.")
+
+    result = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", POWERSHELL_QUERY],
+        capture_output=True,
+        encoding="utf-8-sig",
+        errors="replace",
+        check=False,
+    )
+    if result.returncode:
+        raise RuntimeError("Failed to query VHDX: " + (result.stderr or result.stdout).strip())
+
+    disks = json.loads(result.stdout)
+    matches = [disk for disk in disks if disk["Name"] == distro]
+    if len(matches) != 1:
+        raise RuntimeError(f"Expected exactly one ext4.vhdx file for {distro}.")
+
+    vhdx_bytes = int(matches[0]["Bytes"])
+    filesystem = os.statvfs("/")
+    used_bytes = (filesystem.f_blocks - filesystem.f_bfree) * filesystem.f_frsize
+    gib = 1024 ** 3
+
+    print(f"VHDX file size: {vhdx_bytes / gib:.2f} GiB")
+    print(f"Used space in Linux: {used_bytes / gib:.2f} GiB")
+    print(f"Difference (may not be writable): {(vhdx_bytes - used_bytes) / gib:.2f} GiB")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, RuntimeError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        sys.exit(1)

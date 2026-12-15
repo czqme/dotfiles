@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Export committed Git changes as a deployment archive."""
+
+import argparse
+import io
+import json
+import os
+from pathlib import Path, PurePosixPath
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+
+DEFAULT_COMMIT_COUNT = 1
+
+
+def git(repo, *args, data=None):
+    return subprocess.run(
+        ["git", "-C", repo, *args],
+        input=data,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=True,
+    ).stdout
+
+
+def resolve_commit(repo, ref):
+    return git(repo, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").decode().strip()
+
+
+def recent_base(repo, target, count):
+    commits = git(repo, "rev-list", "--first-parent", f"--max-count={count + 1}", target).decode().splitlines()
+    if len(commits) > count:
+        return commits[count]
+    oldest_commit = git(repo, "cat-file", "commit", commits[-1])
+    headers = oldest_commit.split(b"\n\n", 1)[0].splitlines()
+    if any(line.startswith(b"parent ") for line in headers):
+        raise ValueError("Insufficient history in this shallow clone. Fetch more history or specify --base.")
+    return None
+
+
+def source_option(repo, source, base, target):
+    if source == ".":
+        return "--relative"
+    for revision in (target, base):
+        if revision is None:
+            continue
+        try:
+            kind = git(repo, "cat-file", "-t", f"{revision}:{source}")
+        except subprocess.CalledProcessError:
+            continue
+        if kind == b"tree\n":
+            return f"--relative={source}"
+    raise ValueError(f"Source is not a directory in either commit: {source}")
+
+
+def changed_paths(repo, base, target, relative):
+    if base is None:
+        base = git(repo, "hash-object", "-t", "tree", "--stdin", data=b"").decode().strip()
+    diff = git(
+        repo, "diff", "--raw", "-z", "--no-abbrev", "--no-renames",
+        "--ignore-submodules=none", "--no-ext-diff", relative, base, target, "--",
+    )
+    fields = iter(diff.split(b"\0")[:-1])
+    blobs = []
+    removals = []
+    for entry, raw_path in zip(fields, fields):
+        old_mode, new_mode, _, object_id, status = entry[1:].split()
+        path = os.fsdecode(raw_path)
+        if b"160000" in (old_mode, new_mode):
+            raise ValueError(f"Changed Git submodule requires a separate export: {path}")
+        # A rename appears as a deletion and an addition in the deployment tree.
+        if status in (b"D", b"T"):
+            removals.append(path)
+        if status != b"D":
+            blobs.append((path, new_mode, object_id))
+    return blobs, removals
+
+
+def write_files(archive, repo, blobs, timestamp):
+    if not blobs:
+        return
+    with subprocess.Popen(
+        ["git", "-C", repo, "cat-file", "--batch"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+    ) as objects:
+        for path, mode, object_id in blobs:
+            objects.stdin.write(object_id + b"\n")
+            objects.stdin.flush()
+            header = objects.stdout.readline().split()
+            if len(header) != 3 or header[:2] != [object_id, b"blob"]:
+                raise ValueError(f"Cannot read Git blob for {path}")
+            member = tarfile.TarInfo(f"files/{path}")
+            member.mtime = timestamp
+            size = int(header[2])
+            if mode == b"120000":
+                member.type = tarfile.SYMTYPE
+                member.linkname = os.fsdecode(objects.stdout.read(size))
+                member.mode = 0o777
+                archive.addfile(member)
+            else:
+                member.mode = 0o755 if mode == b"100755" else 0o644
+                member.size = size
+                archive.addfile(member, objects.stdout)
+            if objects.stdout.read(1) != b"\n":
+                raise ValueError(f"Incomplete Git blob for {path}")
+        objects.stdin.close()
+        if objects.wait():
+            raise ValueError("Git failed while reading the committed files.")
+
+
+def write_archive(output, repo, manifest, blobs):
+    if os.path.lexists(output):
+        raise FileExistsError(f"Output already exists: {output}")
+    timestamp = int(git(repo, "show", "-s", "--format=%ct", manifest["target"]))
+    with tempfile.TemporaryDirectory(dir=output.parent, prefix=".git-deploy-") as temp_dir:
+        staged = Path(temp_dir) / "archive.tar.gz"
+        with tarfile.open(staged, "w:gz", format=tarfile.PAX_FORMAT) as archive:
+            data = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8", "backslashreplace")
+            member = tarfile.TarInfo("manifest.json")
+            member.size = len(data)
+            member.mtime = timestamp
+            archive.addfile(member, io.BytesIO(data))
+
+            directory = tarfile.TarInfo("files")
+            directory.type = tarfile.DIRTYPE
+            directory.mode = 0o755
+            directory.mtime = timestamp
+            archive.addfile(directory)
+            write_files(archive, repo, blobs, timestamp)
+        # Publish only the completed archive without overwriting an existing one.
+        os.link(staged, output)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog=(
+            "Extract into a staging directory. Read manifest.json for paths to remove "
+            "before overlaying files/ onto the deployment root. Requires Git and Python 3."
+        ),
+    )
+    parser.add_argument("--repo", default=".", help="path within the Git working tree (default: current directory)")
+    parser.add_argument("--source", default=".", help="directory relative to the Git root (default: whole repository)")
+    parser.add_argument("--target", default="HEAD", help="commit, branch or tag to export (default: HEAD)")
+    baseline = parser.add_mutually_exclusive_group()
+    baseline.add_argument("--base", help="currently deployed commit, branch or tag")
+    baseline.add_argument(
+        "-n", "--count", type=int,
+        help=f"number of first-parent commits to include (default: {DEFAULT_COMMIT_COUNT})",
+    )
+    parser.add_argument(
+        "-o", "--output", type=Path,
+        help="new .tar.gz file (default: ./deploy-<base>-<target>.tar.gz)",
+    )
+    args = parser.parse_args()
+    count = DEFAULT_COMMIT_COUNT if args.count is None else args.count
+    if count < 1:
+        parser.error("--count must be a positive integer")
+    source = PurePosixPath(args.source)
+    if source.is_absolute() or ".." in source.parts:
+        parser.error("--source must be relative to the Git root")
+
+    repo = os.fsdecode(git(args.repo, "rev-parse", "--show-toplevel")[:-1])
+    target = resolve_commit(repo, args.target)
+    if args.base is not None:
+        base = resolve_commit(repo, args.base)
+    else:
+        base = recent_base(repo, target, count)
+    relative = source_option(repo, str(source), base, target)
+    blobs, removals = changed_paths(repo, base, target, relative)
+    manifest = {
+        "base": base,
+        "target": target,
+        "source": str(source),
+        "files": [path for path, _, _ in blobs],
+        "remove_before_copy": removals,
+    }
+    output = args.output
+    if output is None:
+        base_label = base[:7] if base is not None else "initial"
+        output = Path(f"deploy-{base_label}-{target[:7]}.tar.gz")
+    output = output.absolute()
+    write_archive(output, repo, manifest, blobs)
+    print(f"{output} ({len(blobs)} files to copy, {len(removals)} paths to remove)")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        sys.exit(os.fsdecode(error.stderr).strip() or str(error))
+    except (OSError, ValueError) as error:
+        sys.exit(str(error))
