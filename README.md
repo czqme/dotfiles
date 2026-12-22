@@ -9,11 +9,12 @@
 首次恢复时，以普通用户运行这一条命令。它会安装 chezmoi、从 GitHub 下载配置并应用。
 
 ```sh
-sudo /opt/local/bin/port install chezmoi && /opt/local/bin/chezmoi init --apply https://github.com/czqme/dotfiles.git
+sudo /opt/local/bin/port -N install chezmoi && /opt/local/bin/chezmoi init --apply https://github.com/czqme/dotfiles.git
 ```
 
 chezmoi 自动识别 Intel 版 macOS 12，通过 MacPorts 恢复 Zsh、插件和命令行工具。无需挂载 Vault。
 同一次 `chezmoi apply` 会安装旧机 mise 清单里的运行时和 npm 工具。
+常规软件安装无需逐项按 Y。系统仍可能要求输入管理员密码，已有配置有冲突时由 chezmoi 提示。
 已有从 GitHub 初始化的源目录时，执行 `/opt/local/bin/chezmoi update` 拉取并应用。
 从本地副本恢复和设置默认 Shell 的方法见[恢复手册](docs/rebuild-macos.md#macports-zsh)。
 

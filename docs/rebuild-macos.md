@@ -39,7 +39,7 @@ mise 当前使用 `latest`，所以能重建工具种类，但不是固定版本
 和 Monterey 安装包，使用默认路径 `/opt/local`。首次从 GitHub 恢复时，以普通用户运行
 
 ```sh
-sudo /opt/local/bin/port install chezmoi && /opt/local/bin/chezmoi init --apply https://github.com/czqme/dotfiles.git
+sudo /opt/local/bin/port -N install chezmoi && /opt/local/bin/chezmoi init --apply https://github.com/czqme/dotfiles.git
 ```
 
 - 已有从 GitHub 初始化的源目录时，运行 `/opt/local/bin/chezmoi update` 拉取并应用。
@@ -63,6 +63,7 @@ sudo /opt/local/bin/port install chezmoi && /opt/local/bin/chezmoi init --apply 
 - Monterey 上的 uv 需要 `realpath`，由 MacPorts 一并安装。
 
 脚本跳过已启用的软件。单个安装失败后继续安装其余软件，最后汇总失败项。
+MacPorts 用 `port -N install` 跳过常规安装确认。sudo 仍可能要求管理员密码，已有配置有冲突时由 chezmoi 提示。
 处理安装报错后重跑 `chezmoi apply` 即可重试。
 
 脚本遇到 `~/.zshrc` 符号链接或特殊文件时会停止。首次接管内容不同的普通文件时，
@@ -85,7 +86,7 @@ chsh -s /opt/local/bin/zsh
 ### Monterey 的 mise 配置
 
 chezmoi 将 `.chezmoitemplates/mise-monterey.toml` 渲染为旧机的 `~/.config/mise/config.toml`。
-同一次 `chezmoi apply` 会先安装 MacPorts 工具，再运行 `mise install` 下载运行时和 npm 工具。
+同一次 `chezmoi apply` 会先安装 MacPorts 工具，再运行 `mise install --yes` 下载运行时和 npm 工具。
 首次应用、清单变化或安装失败后的重试都会执行这一步。Zsh 启动时会激活 mise。
 
 ```sh

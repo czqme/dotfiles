@@ -42,12 +42,13 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     assert monterey_tools["node"] == "22" and monterey_tools["go"] == "1.26"
     assert monterey_tools["uv"] == "0.14" and "bun" not in monterey_tools
     preview = chezmoi("apply", "--dry-run", "--verbose")
-    assert "port install zsh" in preview and "brew" not in preview
+    assert "port -N install zsh" in preview and "brew" not in preview
+    assert 'port -N install "$package"' in preview
     assert "git gh neovim ripgrep jq" in preview
     assert "fzf tmux tree htop wget" in preview
     assert "mise zellij zoxide fd" in preview
     assert "realpath" in preview
-    assert '/opt/local/bin/mise -C "$HOME" install' in preview
+    assert '/opt/local/bin/mise -C "$HOME" install --yes' in preview
     profile = src / ".chezmoitemplates/mise-monterey.toml"
     profile.write_text(profile.read_text().replace('node = "22"', 'node = "22.24"'))
     updated_preview = chezmoi("apply", "--dry-run", "--verbose")

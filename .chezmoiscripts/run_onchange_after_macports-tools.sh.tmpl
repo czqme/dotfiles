@@ -22,7 +22,7 @@ for package in "${packages[@]}"; do
   if /opt/local/bin/port -q installed "$package" | /usr/bin/grep -E ' \(active\)$' >/dev/null; then
     continue
   fi
-  if ! sudo /opt/local/bin/port install "$package"; then
+  if ! sudo /opt/local/bin/port -N install "$package"; then
     failed+=("$package")
   fi
 done
@@ -34,7 +34,7 @@ if [ -x /opt/local/bin/mise ] && [ -x /opt/local/bin/realpath ]; then
     failed+=("mise tools")
   elif ! PATH="/opt/local/bin:/opt/local/sbin:$PATH" \
     MISE_GLOBAL_CONFIG_FILE="$mise_config" MISE_CEILING_PATHS="$HOME" \
-    /opt/local/bin/mise -C "$HOME" install; then
+    /opt/local/bin/mise -C "$HOME" install --yes; then
     failed+=("mise tools")
   fi
 else

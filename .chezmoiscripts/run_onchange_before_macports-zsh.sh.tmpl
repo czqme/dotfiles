@@ -16,7 +16,7 @@ if [ -L "$target_rc" ] || { [ -e "$target_rc" ] && [ ! -f "$target_rc" ]; }; the
   exit 1
 fi
 
-sudo /opt/local/bin/port install zsh zsh-autosuggestions zsh-completions zsh-syntax-highlighting
+sudo /opt/local/bin/port -N install zsh zsh-autosuggestions zsh-completions zsh-syntax-highlighting
 /opt/local/bin/zsh --version
 for file in zsh/site-functions/_port zsh-autosuggestions/zsh-autosuggestions.zsh \
             zsh-syntax-highlighting/zsh-syntax-highlighting.zsh; do
