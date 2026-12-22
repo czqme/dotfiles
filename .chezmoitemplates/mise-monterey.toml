@@ -5,12 +5,19 @@ go = "1.26"
 python = "3.13"
 rust = "stable"
 uv = "0.14"
+"npm:@openai/codex" = "latest"
+# Upstream 2.1.258 fixed a Monterey launch regression.
+"npm:@anthropic-ai/claude-code" = { version = "2.1.258", allow_builds = ["@anthropic-ai/claude-code"] }
 "npm:pnpm" = "10"
 "npm:tsx" = "4"
 "npm:npm-check-updates" = "23"
 "npm:skills" = "1"
 "npm:ui-ux-pro-max-cli" = "2"
 "npm:vite" = "8"
+
+[env]
+# Keep Claude Code on the version selected by mise.
+DISABLE_AUTOUPDATER = "1"
 
 [settings]
 python.uv_venv_auto = true

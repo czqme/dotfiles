@@ -101,10 +101,12 @@ chezmoi 将 `.chezmoitemplates/mise-monterey.toml` 渲染为旧机的 `~/.config
 | Python 与 Rust | Python 3.13 采用预编译 CPython，Rust 使用 stable 通道。[CPython 构建目标](https://raw.githubusercontent.com/astral-sh/python-build-standalone/main/cpython-unix/targets.yml)、[Rust 平台支持](https://doc.rust-lang.org/rustc/platform-support/apple-darwin.html) |
 | uv | 0.14.x。上游说明 Monterey 安装 `realpath` 后可运行。[uv 平台支持](https://docs.astral.sh/uv/reference/policies/platforms/#macos-versions) |
 | npm 工具 | pnpm 10、tsx 4、npm-check-updates 23、skills 1、UI/UX Pro Max CLI 2、Vite 8。核对过包的 Node 版本要求，以及所查版本的 esbuild、Rolldown 和 Lightning CSS Intel 二进制部署目标。 |
+| Codex CLI | 通过官方 npm 包安装，使用 `latest`。[Codex 安装说明](https://github.com/openai/codex#quickstart) |
+| Claude Code | 固定为 2.1.258，该版修复了 Monterey 上的启动回归。允许官方 npm 包运行安装脚本以链接 Intel 二进制，并关闭后台自更新。[Claude Code 更新日志](https://code.claude.com/docs/en/changelog)、[Claude Code 安装说明](https://code.claude.com/docs/en/setup) |
 
-Bun 和 Claude Code 当前要求 macOS 13+。Oh My Pi 的运行时使用 Bun，Cloudflare 的 `cf` 依赖需要 macOS 13.5+ 的 workerd。
+Bun 和当前版 Claude Code 的官方系统要求为 macOS 13+。Oh My Pi 的运行时使用 Bun，Cloudflare 的 `cf` 依赖需要 macOS 13.5+ 的 workerd。
 Ruby 的 Intel 版按项目需求安装，mise 可能需要通过 ruby-build 编译。
-Codex CLI 有 Intel 发布包，但 Monterey 曾有启动崩溃记录，建议在旧机上单独验证实际运行。[Bun](https://bun.sh/docs/installation)、[Claude Code](https://code.claude.com/docs/en/setup)、[workerd](https://github.com/cloudflare/workerd)、[Ruby](https://mise.jdx.dev/lang/ruby.html)、[Codex CLI](https://github.com/openai/codex/issues/30927)
+[Bun](https://bun.sh/docs/installation)、[Claude Code](https://code.claude.com/docs/en/setup)、[workerd](https://github.com/cloudflare/workerd)、[Ruby](https://mise.jdx.dev/lang/ruby.html)
 
 ## 新系统恢复顺序
 

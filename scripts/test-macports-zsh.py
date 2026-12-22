@@ -52,9 +52,15 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     assert "ZSH_THEME=robbyrussell" in rc
     subprocess.run(["/bin/zsh", "-fn"], input=rc, text=True, check=True)
     mise_config = str(home / ".config/mise/config.toml")
-    monterey_tools = tomllib.loads(chezmoi("cat", mise_config))["tools"]
+    monterey_config = tomllib.loads(chezmoi("cat", mise_config))
+    monterey_tools = monterey_config["tools"]
     assert monterey_tools["node"] == "22" and monterey_tools["go"] == "1.26"
     assert monterey_tools["uv"] == "0.14" and "bun" not in monterey_tools
+    assert monterey_tools["npm:@openai/codex"] == "latest"
+    claude = monterey_tools["npm:@anthropic-ai/claude-code"]
+    assert claude["version"] == "2.1.258"
+    assert claude["allow_builds"] == ["@anthropic-ai/claude-code"]
+    assert monterey_config["env"]["DISABLE_AUTOUPDATER"] == "1"
     preview = chezmoi("apply", "--dry-run", "--verbose")
     assert "port -N install zsh" in preview and "brew" not in preview
     assert 'port -N install "$package"' in preview
