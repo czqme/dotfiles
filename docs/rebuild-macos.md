@@ -53,7 +53,8 @@ sudo /opt/local/bin/port -N install chezmoi && /opt/local/bin/chezmoi init --app
 首次应用或安装脚本内容变化时，chezmoi 的 `run_onchange_before` 脚本通过 MacPorts
 安装 Zsh、zsh-autosuggestions、zsh-completions 和 zsh-syntax-highlighting，
 核心插件检查失败时保留原配置，修复后重跑 `chezmoi apply`。
-已有 Oh My Zsh 时启用 git 插件和 robbyrussell 主题，否则使用 Zsh 自带的补全初始化。
+chezmoi 会下载 Oh My Zsh，启用原来的 `robbyrussell` 主题和 `git` 插件。
+Monterey 会保留 `~/.oh-my-zsh` 中未由发行包管理的本地文件，自动建议、高亮和额外补全由 MacPorts 提供。
 
 应用 `~/.zshrc` 后，`run_onchange_after` 脚本逐个安装以下工具。
 

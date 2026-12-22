@@ -1,9 +1,11 @@
+{{ $monterey := includeTemplate "is-macports-zsh" . -}}
 [".oh-my-zsh"]
     type = "archive"
     url = "https://github.com/ohmyzsh/ohmyzsh/archive/master.tar.gz"
-    exact = true
+    exact = {{ not $monterey }}
     stripComponents = 1
     refreshPeriod = "168h"
+{{ if not $monterey -}}
 [".oh-my-zsh/custom/plugins/zsh-autosuggestions"]
     type = "archive"
     url = "https://github.com/zsh-users/zsh-autosuggestions/archive/master.tar.gz"
@@ -22,3 +24,4 @@
     exact = true
     stripComponents = 1
     refreshPeriod = "168h"
+{{ end -}}

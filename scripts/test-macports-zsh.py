@@ -1,9 +1,11 @@
 """Exercise chezmoi's target selection without invoking installers or the network."""
+import io
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import tomllib
 
@@ -14,8 +16,17 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     shutil.copytree(repo, src, ignore=shutil.ignore_patterns(".git"))
     selector = src / ".chezmoitemplates/is-macports-zsh"
     original = selector.read_text()
-    external = src / ".chezmoiexternal.toml"
-    external.write_text(external.read_text().replace("https://github.com/", "file:///unavailable/"))
+    external = src / ".chezmoiexternal.toml.tmpl"
+    framework = home / "oh-my-zsh.tar.gz"
+    theme = "themes/robbyrussell.zsh-theme"
+    with tarfile.open(framework, "w:gz") as archive:
+        for name, data in {"oh-my-zsh.sh": b"# test fixture\n", theme: b"PROMPT='test> '\n"}.items():
+            member = tarfile.TarInfo(f"oh-my-zsh-master/{name}")
+            member.size = len(data)
+            archive.addfile(member, io.BytesIO(data))
+    external.write_text(external.read_text().replace(
+        "https://github.com/ohmyzsh/ohmyzsh/archive/master.tar.gz", framework.as_uri()
+    ).replace("https://github.com/", "file:///unavailable/"))
 
     def chezmoi(*args, arch="amd64"):
         data = json.dumps({"chezmoi": {"os": "darwin", "arch": arch}})
@@ -29,13 +40,16 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
 
     simulate("12.7.6")
     chezmoi("init")
-    assert set(chezmoi("managed").splitlines()) == {
+    targets = set(chezmoi("managed").splitlines())
+    assert targets == {
         ".zshrc", ".chezmoiscripts/macports-zsh.sh", ".chezmoiscripts/macports-tools.sh",
         ".config", ".config/mise", ".config/mise/config.toml",
+        ".oh-my-zsh", ".oh-my-zsh/oh-my-zsh.sh", ".oh-my-zsh/themes", f".oh-my-zsh/{theme}",
     }
     rc = chezmoi("cat", str(home / ".zshrc"))
     assert rc == (src / ".chezmoitemplates/macports.zsh").read_text()
     assert "/opt/local/bin/mise activate zsh" in rc
+    assert "ZSH_THEME=robbyrussell" in rc
     subprocess.run(["/bin/zsh", "-fn"], input=rc, text=True, check=True)
     mise_config = str(home / ".config/mise/config.toml")
     monterey_tools = tomllib.loads(chezmoi("cat", mise_config))["tools"]
@@ -57,6 +71,14 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     )
     assert profile_checksum(preview) != profile_checksum(updated_preview)
     assert not (home / ".zshrc").exists()
+
+    custom = home / ".oh-my-zsh/custom"
+    custom.mkdir(parents=True)
+    local_plugin = custom / "local.zsh"
+    local_plugin.write_text("# keep my local config\n")
+    chezmoi("apply", "--exclude=scripts")
+    assert (home / ".oh-my-zsh" / theme).is_file()
+    assert local_plugin.read_text() == "# keep my local config\n"
 
     # Other machines retain the full profile. Omit the unrelated remote archives.
     external.write_text("")

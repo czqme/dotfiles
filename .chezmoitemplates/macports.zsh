@@ -1,4 +1,4 @@
-# Intel Mac running Monterey. Load plugins from MacPorts only.
+# Intel Mac running Monterey. Use Oh My Zsh and load third-party plugins from MacPorts.
 typeset -U path fpath
 path=(/opt/local/bin /opt/local/sbin $path)
 fpath=(/opt/local/share/zsh/site-functions $fpath)
