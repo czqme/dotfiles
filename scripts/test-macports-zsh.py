@@ -42,6 +42,7 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     chezmoi("init")
     targets = set(chezmoi("managed").splitlines())
     assert targets == {
+        ".chezmoiscripts/81-finder.sh",
         ".zshrc", ".chezmoiscripts/macports-zsh.sh", ".chezmoiscripts/macports-tools.sh",
         ".config", ".config/mise", ".config/mise/config.toml",
         ".oh-my-zsh", ".oh-my-zsh/oh-my-zsh.sh", ".oh-my-zsh/themes", f".oh-my-zsh/{theme}",
@@ -62,6 +63,8 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     assert claude["allow_builds"] == ["@anthropic-ai/claude-code"]
     assert monterey_config["env"]["DISABLE_AUTOUPDATER"] == "1"
     preview = chezmoi("apply", "--dry-run", "--verbose")
+    assert "defaults write com.apple.finder FXPreferredViewStyle -string Nlsv" in preview
+    assert "defaults write com.apple.finder ShowStatusBar -bool true" in preview
     assert "port -N install zsh" in preview and "brew" not in preview
     assert 'port -N install "$package"' in preview
     assert "git gh neovim ripgrep jq" in preview

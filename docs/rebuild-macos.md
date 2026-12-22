@@ -33,6 +33,7 @@ mise 当前使用 `latest`，所以能重建工具种类，但不是固定版本
 2016 款 MacBook 使用 Intel 版 macOS 12 Monterey。每次运行 chezmoi 时，
 `.chezmoitemplates/is-macports-zsh` 根据架构和 `sw_vers -productVersion` 判断，匹配 12.x 的所有补丁版本。
 此模式通过 MacPorts 恢复 Zsh、插件和命令行工具，无需挂载 Vault。
+同一次恢复也会设置 Finder 的默认列表视图和状态栏。
 如果将来升级 macOS，先检查 `chezmoi managed`，确认是否已切换到完整恢复模式。
 
 先按 [MacPorts 官方说明](https://www.macports.org/install.php) 准备 Command Line Tools
@@ -151,6 +152,7 @@ Ruby 的 Intel 版按项目需求安装，mise 可能需要通过 ruby-build 编
 
 ## Finder
 
+- Intel Monterey 和完整恢复都应用这些偏好。
 - `run_onchange_after_81-finder.sh.tmpl` 在首次恢复或脚本变化时设置：
   默认列表视图（`FXPreferredViewStyle=Nlsv`），显示状态栏（`ShowStatusBar=true`）。
 - 只写入这两个偏好，不复制整个 Finder plist，不自动重启 Finder，以免打断文件操作。
