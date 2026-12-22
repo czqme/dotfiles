@@ -6,18 +6,24 @@
 ## 2016 款 MacBook（Intel，macOS 12 Monterey）
 
 先按 [MacPorts 官方说明](https://www.macports.org/install.php) 装好 Monterey 对应的 MacPorts。
-将包含本次配置的仓库放在 `~/.local/share/chezmoi`，然后以普通用户执行
+首次恢复时，以普通用户运行这一条命令。它会安装 chezmoi、从 GitHub 下载配置并应用。
 
 ```sh
-sudo /opt/local/bin/port install chezmoi
-/opt/local/bin/chezmoi init
-/opt/local/bin/chezmoi managed
-/opt/local/bin/chezmoi apply && exec /opt/local/bin/zsh -l
+sudo /opt/local/bin/port install chezmoi && /opt/local/bin/chezmoi init --apply https://github.com/czqme/dotfiles.git
 ```
 
 chezmoi 自动识别 Intel 版 macOS 12，通过 MacPorts 恢复 Zsh、插件和命令行工具。无需挂载 Vault。
 同一次 `chezmoi apply` 会安装旧机 mise 清单里的运行时和 npm 工具。
-后续使用 `chezmoi apply`。首次安装、GitHub 恢复和默认 Shell 设置见[恢复手册](docs/rebuild-macos.md#macports-zsh)。
+已有从 GitHub 初始化的源目录时，执行 `/opt/local/bin/chezmoi update` 拉取并应用。
+从本地副本恢复和设置默认 Shell 的方法见[恢复手册](docs/rebuild-macos.md#macports-zsh)。
+
+## 其他机器一条命令应用 dotfiles
+
+```sh
+sh -c "$(curl -fsSL https://get.chezmoi.io)" -- init --apply https://github.com/czqme/dotfiles.git
+```
+
+这条命令安装 chezmoi 并应用仓库配置。需要恢复 Vault 相关设置、Brewfile 软件和 mise 工具时，使用下方的完整恢复脚本。
 
 ## 完整恢复
 

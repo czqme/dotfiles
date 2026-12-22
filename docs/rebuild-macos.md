@@ -35,23 +35,20 @@ mise 当前使用 `latest`，所以能重建工具种类，但不是固定版本
 此模式通过 MacPorts 恢复 Zsh、插件和命令行工具，无需挂载 Vault。
 如果将来升级 macOS，先检查 `chezmoi managed`，确认是否已切换到完整恢复模式。
 
-1. 按 [MacPorts 官方说明](https://www.macports.org/install.php) 准备 Command Line Tools
-   和 Monterey 安装包，使用默认路径 `/opt/local`。安装 [chezmoi](https://www.chezmoi.io/install/)。
+先按 [MacPorts 官方说明](https://www.macports.org/install.php) 准备 Command Line Tools
+和 Monterey 安装包，使用默认路径 `/opt/local`。首次从 GitHub 恢复时，以普通用户运行
 
-   ```sh
-   sudo /opt/local/bin/port install chezmoi
-   export PATH="/opt/local/bin:/opt/local/sbin:$PATH"
-   ```
+```sh
+sudo /opt/local/bin/port install chezmoi && /opt/local/bin/chezmoi init --apply https://github.com/czqme/dotfiles.git
+```
 
-2. 用普通用户初始化。已有包含本次改动的 `~/.local/share/chezmoi` 源目录时执行 `chezmoi init`。
-   从 GitHub 新建源目录时，先确认远端已包含本次改动，再执行 `chezmoi init czqme/dotfiles`。
-   不要将另一份仓库解压覆盖已有的源目录。
-3. 执行 `chezmoi managed`，检查两条 MacPorts 脚本、`.zshrc` 和 `.config/mise/config.toml`。
-   用 `chezmoi diff` 检查差异，再运行
+- 已有从 GitHub 初始化的源目录时，运行 `/opt/local/bin/chezmoi update` 拉取并应用。
+- 从本地副本恢复时，先把仓库放在 `~/.local/share/chezmoi`，再运行
+  `/opt/local/bin/chezmoi init --apply`。
+- 如需应用前查看差异，可先运行 `chezmoi init`，用 `chezmoi managed` 和 `chezmoi diff` 检查，
+  然后执行 `chezmoi apply`。
 
-   ```sh
-   chezmoi apply && exec /opt/local/bin/zsh -l
-   ```
+恢复完成后，用 `exec /opt/local/bin/zsh -l` 进入新 Shell。
 
 首次应用或安装脚本内容变化时，chezmoi 的 `run_onchange_before` 脚本通过 MacPorts
 安装 Zsh、zsh-autosuggestions、zsh-completions 和 zsh-syntax-highlighting，
