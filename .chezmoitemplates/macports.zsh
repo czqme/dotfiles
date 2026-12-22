@@ -1,0 +1,32 @@
+# Intel Mac running Monterey. Load plugins from MacPorts only.
+typeset -U path fpath
+path=(/opt/local/bin /opt/local/sbin $path)
+fpath=(/opt/local/share/zsh/site-functions $fpath)
+
+if [[ -r "$HOME/.oh-my-zsh/oh-my-zsh.sh" ]]; then
+  export ZSH="$HOME/.oh-my-zsh"
+  zstyle ':omz:update' mode disabled
+  ZSH_THEME=robbyrussell
+  plugins=(git)
+  source "$ZSH/oh-my-zsh.sh"
+else
+  HISTFILE="$HOME/.zsh_history"
+  HISTSIZE=10000
+  SAVEHIST=10000
+  setopt append_history hist_ignore_dups
+  autoload -Uz compinit
+  compinit
+fi
+
+if [[ -x /opt/local/bin/mise ]]; then
+  eval "$(/opt/local/bin/mise activate zsh)"
+fi
+
+if [[ -t 0 && -x /opt/local/bin/fzf && -r /opt/local/share/fzf/shell/completion.zsh &&
+      -r /opt/local/share/fzf/shell/key-bindings.zsh ]]; then
+  source /opt/local/share/fzf/shell/completion.zsh
+  source /opt/local/share/fzf/shell/key-bindings.zsh
+fi
+source /opt/local/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+# Load after all other ZLE widgets.
+source /opt/local/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh

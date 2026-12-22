@@ -1,0 +1,63 @@
+"""Exercise chezmoi's target selection without invoking installers or the network."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import tomllib
+
+repo = Path(__file__).resolve().parents[1]
+with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
+    home = Path(tmp)
+    src = home / ".local/share/chezmoi"
+    shutil.copytree(repo, src, ignore=shutil.ignore_patterns(".git"))
+    selector = src / ".chezmoitemplates/is-macports-zsh"
+    original = selector.read_text()
+    external = src / ".chezmoiexternal.toml"
+    external.write_text(external.read_text().replace("https://github.com/", "file:///unavailable/"))
+
+    def chezmoi(*args, arch="amd64"):
+        data = json.dumps({"chezmoi": {"os": "darwin", "arch": arch}})
+        return subprocess.check_output(
+            ["chezmoi", "--no-tty", "--no-pager", "--override-data", data, *args],
+            cwd=home, env={"HOME": str(home), "PATH": os.environ["PATH"]}, text=True,
+        )
+
+    def simulate(version):
+        selector.write_text(original.replace('output "/usr/bin/sw_vers" "-productVersion"', json.dumps(version)))
+
+    simulate("12.7.6")
+    chezmoi("init")
+    assert set(chezmoi("managed").splitlines()) == {
+        ".zshrc", ".chezmoiscripts/macports-zsh.sh", ".chezmoiscripts/macports-tools.sh",
+        ".config", ".config/mise", ".config/mise/config.toml",
+    }
+    rc = chezmoi("cat", str(home / ".zshrc"))
+    assert rc == (src / ".chezmoitemplates/macports.zsh").read_text()
+    assert "/opt/local/bin/mise activate zsh" in rc
+    subprocess.run(["/bin/zsh", "-fn"], input=rc, text=True, check=True)
+    mise_config = str(home / ".config/mise/config.toml")
+    monterey_tools = tomllib.loads(chezmoi("cat", mise_config))["tools"]
+    assert monterey_tools["node"] == "22" and monterey_tools["go"] == "1.26"
+    assert monterey_tools["uv"] == "0.14" and "bun" not in monterey_tools
+    preview = chezmoi("apply", "--dry-run", "--verbose")
+    assert "port install zsh" in preview and "brew" not in preview
+    assert "git gh neovim ripgrep jq" in preview
+    assert "fzf tmux tree htop wget" in preview
+    assert "mise zellij zoxide fd" in preview
+    assert "realpath" in preview
+    assert not (home / ".zshrc").exists()
+
+    # Other machines retain the full profile. Omit the unrelated remote archives.
+    external.write_text("")
+    for arch, version in [("arm64", "12.7.6"), ("amd64", "13.0")]:
+        simulate(version)
+        targets = chezmoi("managed", arch=arch).splitlines()
+        assert ".chezmoiscripts/setup.sh" in targets
+        assert ".chezmoiscripts/macports-zsh.sh" not in targets
+        assert ".chezmoiscripts/macports-tools.sh" not in targets
+        assert "mise activate zsh" in chezmoi("cat", str(home / ".zshrc"), arch=arch)
+        default_tools = tomllib.loads(chezmoi("cat", mise_config, arch=arch))["tools"]
+        assert default_tools["node"] == "latest" and default_tools["bun"] == "latest"
+    print("PASS Intel Monterey and default chezmoi profiles")

@@ -9,6 +9,7 @@ SSH 使用手动恢复的本地目录；其他数据按各工具的恢复约定�
 | --- | --- | --- |
 | Shell、Git、编辑器等无密钥配置 | chezmoi 仓库 | `chezmoi apply` |
 | 软件清单 | `Brewfile-core` / `Brewfile` | `brew bundle install` |
+| Intel Monterey 软件清单 | `.chezmoiscripts/run_onchange_after_macports-tools.sh` | `chezmoi apply` |
 | 运行时与全局开发工具清单 | mise 配置 | `mise install` |
 | Git 项目 | 现有 `/Volumes/Vault/dev/pj` | 保留完整目录，并推送应保留的分支到对应 GitHub 仓库 |
 | 项目 `.env`、数据库、上传内容和私人输入 | 项目外盘目录或独立加密存储 | 单独备份；不因项目上 GitHub 而加入 Git |
@@ -26,6 +27,86 @@ SSH 使用手动恢复的本地目录；其他数据按各工具的恢复约定�
 不导出 VS Code 扩展、Go、uv、Cargo、npm、Krew、Flatpak 或 WinGet 包。
 `~/.config/homebrew/brew.env` 链接到同一份配置，兼容 `XDG_CONFIG_HOME=~/.config`。
 mise 当前使用 `latest`，所以能重建工具种类，但不是固定版本复现；项目应自行固定所需版本。
+
+## MacPorts Zsh
+
+2016 款 MacBook 使用 Intel 版 macOS 12 Monterey。每次运行 chezmoi 时，
+`.chezmoitemplates/is-macports-zsh` 根据架构和 `sw_vers -productVersion` 判断，匹配 12.x 的所有补丁版本。
+此模式通过 MacPorts 恢复 Zsh、插件和命令行工具，无需挂载 Vault。
+如果将来升级 macOS，先检查 `chezmoi managed`，确认是否已切换到完整恢复模式。
+
+1. 按 [MacPorts 官方说明](https://www.macports.org/install.php) 准备 Command Line Tools
+   和 Monterey 安装包，使用默认路径 `/opt/local`。安装 [chezmoi](https://www.chezmoi.io/install/)。
+
+   ```sh
+   sudo /opt/local/bin/port install chezmoi
+   export PATH="/opt/local/bin:/opt/local/sbin:$PATH"
+   ```
+
+2. 用普通用户初始化。已有包含本次改动的 `~/.local/share/chezmoi` 源目录时执行 `chezmoi init`。
+   从 GitHub 新建源目录时，先确认远端已包含本次改动，再执行 `chezmoi init czqme/dotfiles`。
+   不要将另一份仓库解压覆盖已有的源目录。
+3. 执行 `chezmoi managed`，检查两条 MacPorts 脚本、`.zshrc` 和 `.config/mise/config.toml`。
+   用 `chezmoi diff` 检查差异，再运行
+
+   ```sh
+   chezmoi apply && exec /opt/local/bin/zsh -l
+   ```
+
+首次应用或安装脚本内容变化时，chezmoi 的 `run_onchange_before` 脚本通过 MacPorts
+安装 Zsh、zsh-autosuggestions、zsh-completions 和 zsh-syntax-highlighting，
+核心插件检查失败时保留原配置，修复后重跑 `chezmoi apply`。
+已有 Oh My Zsh 时启用 git 插件和 robbyrussell 主题，否则使用 Zsh 自带的补全初始化。
+
+应用 `~/.zshrc` 后，`run_onchange_after` 脚本逐个安装以下工具。
+
+- Git 与编辑开发工具为 `git`、`gh`、`neovim`、`ripgrep`、`jq`。
+- 终端日常工具为 `chezmoi`（初始化前安装）、`fzf`、`tmux`、`tree`、`htop`、`wget`。
+- 其余开发工具为 `mise`、`zellij`、`zoxide`、`fd`。
+- Monterey 上的 uv 需要 `realpath`，由 MacPorts 一并安装。
+
+脚本跳过已启用的软件。单个安装失败后继续安装其余软件，最后汇总失败项。
+处理 MacPorts 报错后重跑 `chezmoi apply` 即可重试。
+
+脚本遇到 `~/.zshrc` 符号链接或特殊文件时会停止。首次接管内容不同的普通文件时，
+原件先复制到终端显示的 `~/.zshrc-backup.XXXXXXXX/.zshrc`，再由 chezmoi 写入模板。
+日常在源目录修改 `.chezmoitemplates/macports.zsh` 后执行 `chezmoi apply`。
+使用 Git 远端时，`chezmoi update` 可拉取并应用已推送的配置。
+
+在刚切换的窗口用 `ps -p $$ -o command=` 确认当前进程，输入 `port ` 后按 Tab 检查补全，
+再输入历史命令的开头检查建议和高亮。装好 fzf 后可用 Ctrl-R 搜索历史。
+
+`exec` 只切换当前窗口。需要永久使用时，确认 `/opt/local/bin/zsh` 可用后再手动执行
+
+```sh
+grep -Fxq /opt/local/bin/zsh /etc/shells || printf '%s\n' /opt/local/bin/zsh | sudo tee -a /etc/shells
+chsh -s /opt/local/bin/zsh
+```
+
+如需卸载 MacPorts，先用 `chsh -s /bin/zsh` 切回系统 Zsh，并恢复原来的 `~/.zshrc`。
+
+### Monterey 的 mise 配置
+
+chezmoi 将 `.chezmoitemplates/mise-monterey.toml` 渲染为旧机的 `~/.config/mise/config.toml`。
+MacPorts 安装好 mise 后，Zsh 启动时会激活它。进入自己的主目录安装并检查清单。
+
+```sh
+cd
+/opt/local/bin/mise install
+/opt/local/bin/mise ls --current
+```
+
+| 已配置 | 版本及依据 |
+| --- | --- |
+| Node.js | 22.x。Intel 发布包部署目标为 macOS 11，使用 22.x 最新补丁满足 npm 工具的版本要求。[Node 22 构建说明](https://raw.githubusercontent.com/nodejs/node/v22.x/BUILDING.md) |
+| Go | 1.26.x。Go 1.27 起需要 macOS 13。[Go 系统要求](https://go.dev/wiki/MinimumRequirements) |
+| Python 与 Rust | Python 3.13 采用预编译 CPython，Rust 使用 stable 通道。[CPython 构建目标](https://raw.githubusercontent.com/astral-sh/python-build-standalone/main/cpython-unix/targets.yml)、[Rust 平台支持](https://doc.rust-lang.org/rustc/platform-support/apple-darwin.html) |
+| uv | 0.14.x。上游说明 Monterey 安装 `realpath` 后可运行。[uv 平台支持](https://docs.astral.sh/uv/reference/policies/platforms/#macos-versions) |
+| npm 工具 | pnpm 10、tsx 4、npm-check-updates 23、skills 1、UI/UX Pro Max CLI 2、Vite 8。核对过包的 Node 版本要求，以及所查版本的 esbuild、Rolldown 和 Lightning CSS Intel 二进制部署目标。 |
+
+Bun 和 Claude Code 当前要求 macOS 13+。Oh My Pi 的运行时使用 Bun，Cloudflare 的 `cf` 依赖需要 macOS 13.5+ 的 workerd。
+Ruby 的 Intel 版按项目需求安装，mise 可能需要通过 ruby-build 编译。
+Codex CLI 有 Intel 发布包，但 Monterey 曾有启动崩溃记录，建议在旧机上单独验证实际运行。[Bun](https://bun.sh/docs/installation)、[Claude Code](https://code.claude.com/docs/en/setup)、[workerd](https://github.com/cloudflare/workerd)、[Ruby](https://mise.jdx.dev/lang/ruby.html)、[Codex CLI](https://github.com/openai/codex/issues/30927)
 
 ## 新系统恢复顺序
 

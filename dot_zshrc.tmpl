@@ -1,3 +1,6 @@
+{{ if includeTemplate "is-macports-zsh" . -}}
+{{ include ".chezmoitemplates/macports.zsh" -}}
+{{ else -}}
 # If you come from bash you might have to change your $PATH.
 # Haskell GHCup package manager
 export PATH=$HOME/.ghcup/bin:$PATH
@@ -164,3 +167,4 @@ case ":$PATH:" in
   *) export PATH="$HOME/.omlx/bin:$PATH" ;;
 esac
 # oMLX: CLI shim path end
+{{ end -}}

@@ -1,3 +1,6 @@
+{{ if includeTemplate "is-macports-zsh" . -}}
+{{ include ".chezmoitemplates/mise-monterey.toml" -}}
+{{ else -}}
 [tools]
 bun = "latest"
 go = "latest"
@@ -21,3 +24,4 @@ uv = "latest"
 python.uv_venv_auto = true
 idiomatic_version_file_enable_tools = []
 experimental = true
+{{ end -}}

@@ -1,0 +1,17 @@
+# Intel macOS 12 Monterey. Keep Node and Go on supported release lines.
+[tools]
+node = "22"
+go = "1.26"
+python = "3.13"
+rust = "stable"
+uv = "0.14"
+"npm:pnpm" = "10"
+"npm:tsx" = "4"
+"npm:npm-check-updates" = "23"
+"npm:skills" = "1"
+"npm:ui-ux-pro-max-cli" = "2"
+"npm:vite" = "8"
+
+[settings]
+python.uv_venv_auto = true
+idiomatic_version_file_enable_tools = []

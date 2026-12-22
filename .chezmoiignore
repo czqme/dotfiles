@@ -11,3 +11,17 @@ scripts
 .config/spotlight
 .local/bin/spotlight-volumes
 {{ end }}
+{{ if includeTemplate "is-macports-zsh" . }}
+# Monterey: restore the shell, MacPorts tools and the Monterey mise profile.
+**
+!.zshrc
+!.chezmoiscripts
+!.chezmoiscripts/macports-zsh.sh
+!.chezmoiscripts/macports-tools.sh
+!.config
+!.config/mise
+!.config/mise/config.toml
+{{ else }}
+.chezmoiscripts/macports-zsh.sh
+.chezmoiscripts/macports-tools.sh
+{{ end }}
