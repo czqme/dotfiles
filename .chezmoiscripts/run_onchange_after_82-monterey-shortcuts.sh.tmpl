@@ -1,0 +1,31 @@
+#!/bin/bash
+set -euo pipefail
+
+# Rebuild and reload the helper when its source or launch agent changes.
+# Source checksum: {{ include "scripts/monterey-shortcuts.m" | sha256sum }}
+# LaunchAgent checksum: {{ include "private_Library/LaunchAgents/com.czqme.terminal-hotkey.plist.tmpl" | sha256sum }}
+helper_dir="$HOME/Library/Application Support/chezmoi"
+helper="$helper_dir/monterey-shortcuts"
+label=com.czqme.terminal-hotkey
+agent="$HOME/Library/LaunchAgents/$label.plist"
+gui_domain="gui/$(/usr/bin/id -u)"
+
+mkdir -p "$helper_dir" "$HOME/Library/Logs"
+build="$(mktemp "$helper_dir/.monterey-shortcuts.XXXXXXXX")"
+trap 'rm -f "$build"' EXIT
+/usr/bin/clang -fobjc-arc -mmacosx-version-min=12.0 -framework AppKit -framework Carbon -framework IOKit \
+  "$CHEZMOI_SOURCE_DIR/scripts/monterey-shortcuts.m" -o "$build"
+mv -f "$build" "$helper"
+
+if ! "$helper" --caps-lock; then
+  printf 'Caps Lock mapping needs attention. Continuing with the Terminal shortcut.\n' >&2
+fi
+
+if /bin/launchctl print "$gui_domain" >/dev/null 2>&1; then
+  if /bin/launchctl print "$gui_domain/$label" >/dev/null 2>&1; then
+    /bin/launchctl bootout "$gui_domain/$label"
+  fi
+  /bin/launchctl bootstrap "$gui_domain" "$agent"
+else
+  printf 'Terminal shortcut will start at the next graphical login.\n'
+fi

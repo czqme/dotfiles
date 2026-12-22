@@ -19,12 +19,18 @@ scripts
 !.oh-my-zsh/**
 !.chezmoiscripts
 !.chezmoiscripts/81-finder.sh
+!.chezmoiscripts/82-monterey-shortcuts.sh
 !.chezmoiscripts/macports-zsh.sh
 !.chezmoiscripts/macports-tools.sh
 !.config
 !.config/mise
 !.config/mise/config.toml
+!Library
+!Library/LaunchAgents
+!Library/LaunchAgents/com.czqme.terminal-hotkey.plist
 {{ else }}
 .chezmoiscripts/macports-zsh.sh
 .chezmoiscripts/macports-tools.sh
+.chezmoiscripts/82-monterey-shortcuts.sh
+Library/LaunchAgents/com.czqme.terminal-hotkey.plist
 {{ end }}

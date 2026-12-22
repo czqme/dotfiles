@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import plistlib
 import shutil
 import subprocess
 import tarfile
@@ -41,12 +42,17 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     simulate("12.7.6")
     chezmoi("init")
     targets = set(chezmoi("managed").splitlines())
+    terminal_agent = "Library/LaunchAgents/com.czqme.terminal-hotkey.plist"
     assert targets == {
-        ".chezmoiscripts/81-finder.sh",
+        ".chezmoiscripts/81-finder.sh", ".chezmoiscripts/82-monterey-shortcuts.sh",
         ".zshrc", ".chezmoiscripts/macports-zsh.sh", ".chezmoiscripts/macports-tools.sh",
         ".config", ".config/mise", ".config/mise/config.toml",
         ".oh-my-zsh", ".oh-my-zsh/oh-my-zsh.sh", ".oh-my-zsh/themes", f".oh-my-zsh/{theme}",
+        "Library", "Library/LaunchAgents", terminal_agent,
     }
+    agent = plistlib.loads(chezmoi("cat", str(home / terminal_agent)).encode())
+    assert agent["RunAtLoad"] and agent["LimitLoadToSessionType"] == "Aqua"
+    assert agent["ProgramArguments"] == [str(home / "Library/Application Support/chezmoi/monterey-shortcuts")]
     rc = chezmoi("cat", str(home / ".zshrc"))
     assert rc == (src / ".chezmoitemplates/macports.zsh").read_text()
     assert "/opt/local/bin/mise activate zsh" in rc
@@ -65,6 +71,8 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     preview = chezmoi("apply", "--dry-run", "--verbose")
     assert "defaults write com.apple.finder FXPreferredViewStyle -string Nlsv" in preview
     assert "defaults write com.apple.finder ShowStatusBar -bool true" in preview
+    assert 'monterey-shortcuts.m" -o "$build"' in preview
+    assert '"$helper" --caps-lock' in preview
     assert "port -N install zsh" in preview and "brew" not in preview
     assert 'port -N install "$package"' in preview
     assert "git gh neovim ripgrep jq" in preview
@@ -97,6 +105,7 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
         assert ".chezmoiscripts/setup.sh" in targets
         assert ".chezmoiscripts/macports-zsh.sh" not in targets
         assert ".chezmoiscripts/macports-tools.sh" not in targets
+        assert ".chezmoiscripts/82-monterey-shortcuts.sh" not in targets and terminal_agent not in targets
         assert "mise activate zsh" in chezmoi("cat", str(home / ".zshrc"), arch=arch)
         default_tools = tomllib.loads(chezmoi("cat", mise_config, arch=arch))["tools"]
         assert default_tools["node"] == "latest" and default_tools["bun"] == "latest"

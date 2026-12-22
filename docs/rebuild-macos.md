@@ -34,6 +34,7 @@ mise 当前使用 `latest`，所以能重建工具种类，但不是固定版本
 `.chezmoitemplates/is-macports-zsh` 根据架构和 `sw_vers -productVersion` 判断，匹配 12.x 的所有补丁版本。
 此模式通过 MacPorts 恢复 Zsh、插件和命令行工具，无需挂载 Vault。
 同一次恢复也会设置 Finder 的默认列表视图和状态栏。
+内建键盘会恢复 Caps Lock → 右 Control。按住 Control 再按反斜杠（`\`）会唤起或隐藏系统 Terminal。
 如果将来升级 macOS，先检查 `chezmoi managed`，确认是否已切换到完整恢复模式。
 
 先按 [MacPorts 官方说明](https://www.macports.org/install.php) 准备 Command Line Tools
@@ -136,6 +137,9 @@ Ruby 的 Intel 版按项目需求安装，mise 可能需要通过 ruby-build 编
 
 ## 键盘修饰键
 
+- Intel Monterey 会识别内建 Apple 键盘的厂商和产品 ID，再写入这台机器的原生修饰键偏好。
+  只替换 Caps Lock 的映射，保留其他修饰键和外接键盘的设置。若没有唯一匹配的内建键盘，脚本会报告并跳过。
+  设置尚未生效时，先注销再登录。Monterey 的入口在「系统偏好设置 → 键盘 → 修饰键」。
 - `run_onchange_after_80-keyboard-modifiers.sh.tmpl` 保存本机已有的原生设置：
   Caps Lock → 右 Control（USB HID `0x700000039` → `0x7000000e4`）。
 - 通过 `defaults -currentHost` 写入目标 Mac 的偏好，不提交整个全局偏好或主机 UUID。
@@ -149,6 +153,15 @@ Ruby 的 Intel 版按项目需求安装，mise 可能需要通过 ruby-build 编
   若仍遇到 Caps Lock 切换输入法，检查「键盘 → 文本输入 → 编辑」中的 Caps Lock 切换选项。
 
 参考：[Apple：更改修饰键行为](https://support.apple.com/guide/mac-help/mchlp1011/mac)。
+
+## Monterey 的 Terminal 快捷键
+
+用 iTerm2 原来的组合键 Control + 反斜杠唤起内建 Terminal。Terminal 已在前台时，再按一次会隐藏它。
+首次恢复或辅助程序变化时，chezmoi 用 MacPorts 前置的 Command Line Tools 编译小程序。
+用户级 LaunchAgent 会在图形会话中注册快捷键，并在每次登录时启动。注册不需要辅助功能或输入监控授权。
+
+如果旧机上已有 iTerm2 占用同一组合键，先在 iTerm2 的 Keys → Hotkey 中取消绑定，再注销登录。
+快捷键注册错误记录在 `~/Library/Logs/chezmoi-terminal-hotkey.log`。
 
 ## Finder
 
