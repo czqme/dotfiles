@@ -1,0 +1,48 @@
+#!/bin/bash
+set -euo pipefail
+
+# Rerun the installer when the managed mise configuration changes.
+# mise profile checksum: {{ include ".chezmoitemplates/mise-monterey.toml" | sha256sum }}
+
+if [ "$EUID" -eq 0 ] || [ ! -x /opt/local/bin/port ]; then
+  printf 'Run chezmoi as your normal user after installing MacPorts in /opt/local.\n' >&2
+  exit 1
+fi
+
+# chezmoi itself is installed before init. Install each remaining port separately.
+packages=(
+  git gh neovim ripgrep jq
+  fzf tmux tree htop wget
+  mise zellij zoxide fd
+  realpath  # Required by uv on macOS 12.
+)
+failed=()
+for package in "${packages[@]}"; do
+  # Keep existing active versions. MacPorts upgrades are handled separately.
+  if /opt/local/bin/port -q installed "$package" | /usr/bin/grep -E ' \(active\)$' >/dev/null; then
+    continue
+  fi
+  if ! sudo /opt/local/bin/port install "$package"; then
+    failed+=("$package")
+  fi
+done
+
+mise_config="$HOME/.config/mise/config.toml"
+if [ -x /opt/local/bin/mise ] && [ -x /opt/local/bin/realpath ]; then
+  if ! cmp -s "$mise_config" "$CHEZMOI_SOURCE_DIR/.chezmoitemplates/mise-monterey.toml"; then
+    printf 'Apply the managed Monterey mise config at %s before installing its tools.\n' "$mise_config" >&2
+    failed+=("mise tools")
+  elif ! PATH="/opt/local/bin:/opt/local/sbin:$PATH" \
+    MISE_GLOBAL_CONFIG_FILE="$mise_config" MISE_CEILING_PATHS="$HOME" \
+    /opt/local/bin/mise -C "$HOME" install; then
+    failed+=("mise tools")
+  fi
+else
+  printf 'Install the mise and realpath MacPorts executables before installing mise tools.\n' >&2
+  failed+=("mise tools")
+fi
+
+if [ "${#failed[@]}" -gt 0 ]; then
+  printf 'Installation failed for %s. Fix the reported errors and rerun chezmoi apply.\n' "${failed[*]}" >&2
+  exit 1
+fi

@@ -47,6 +47,14 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     assert "fzf tmux tree htop wget" in preview
     assert "mise zellij zoxide fd" in preview
     assert "realpath" in preview
+    assert '/opt/local/bin/mise -C "$HOME" install' in preview
+    profile = src / ".chezmoitemplates/mise-monterey.toml"
+    profile.write_text(profile.read_text().replace('node = "22"', 'node = "22.24"'))
+    updated_preview = chezmoi("apply", "--dry-run", "--verbose")
+    profile_checksum = lambda output: next(
+        line for line in output.splitlines() if line.startswith("+# mise profile checksum:")
+    )
+    assert profile_checksum(preview) != profile_checksum(updated_preview)
     assert not (home / ".zshrc").exists()
 
     # Other machines retain the full profile. Omit the unrelated remote archives.

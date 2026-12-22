@@ -16,7 +16,7 @@ sudo /opt/local/bin/port install chezmoi
 ```
 
 chezmoi 自动识别 Intel 版 macOS 12，通过 MacPorts 恢复 Zsh、插件和命令行工具。无需挂载 Vault。
-旧机有单独的 mise 配置。应用后在自己的主目录运行 `mise install` 安装清单中的运行时和 npm 工具。
+同一次 `chezmoi apply` 会安装旧机 mise 清单里的运行时和 npm 工具。
 后续使用 `chezmoi apply`。首次安装、GitHub 恢复和默认 Shell 设置见[恢复手册](docs/rebuild-macos.md#macports-zsh)。
 
 ## 完整恢复

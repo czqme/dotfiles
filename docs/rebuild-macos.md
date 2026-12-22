@@ -9,7 +9,7 @@ SSH 使用手动恢复的本地目录；其他数据按各工具的恢复约定�
 | --- | --- | --- |
 | Shell、Git、编辑器等无密钥配置 | chezmoi 仓库 | `chezmoi apply` |
 | 软件清单 | `Brewfile-core` / `Brewfile` | `brew bundle install` |
-| Intel Monterey 软件清单 | `.chezmoiscripts/run_onchange_after_macports-tools.sh` | `chezmoi apply` |
+| Intel Monterey 软件清单 | `.chezmoiscripts/run_onchange_after_macports-tools.sh.tmpl` | `chezmoi apply` |
 | 运行时与全局开发工具清单 | mise 配置 | `mise install` |
 | Git 项目 | 现有 `/Volumes/Vault/dev/pj` | 保留完整目录，并推送应保留的分支到对应 GitHub 仓库 |
 | 项目 `.env`、数据库、上传内容和私人输入 | 项目外盘目录或独立加密存储 | 单独备份；不因项目上 GitHub 而加入 Git |
@@ -66,7 +66,7 @@ mise 当前使用 `latest`，所以能重建工具种类，但不是固定版本
 - Monterey 上的 uv 需要 `realpath`，由 MacPorts 一并安装。
 
 脚本跳过已启用的软件。单个安装失败后继续安装其余软件，最后汇总失败项。
-处理 MacPorts 报错后重跑 `chezmoi apply` 即可重试。
+处理安装报错后重跑 `chezmoi apply` 即可重试。
 
 脚本遇到 `~/.zshrc` 符号链接或特殊文件时会停止。首次接管内容不同的普通文件时，
 原件先复制到终端显示的 `~/.zshrc-backup.XXXXXXXX/.zshrc`，再由 chezmoi 写入模板。
@@ -88,12 +88,11 @@ chsh -s /opt/local/bin/zsh
 ### Monterey 的 mise 配置
 
 chezmoi 将 `.chezmoitemplates/mise-monterey.toml` 渲染为旧机的 `~/.config/mise/config.toml`。
-MacPorts 安装好 mise 后，Zsh 启动时会激活它。进入自己的主目录安装并检查清单。
+同一次 `chezmoi apply` 会先安装 MacPorts 工具，再运行 `mise install` 下载运行时和 npm 工具。
+首次应用、清单变化或安装失败后的重试都会执行这一步。Zsh 启动时会激活 mise。
 
 ```sh
-cd
-/opt/local/bin/mise install
-/opt/local/bin/mise ls --current
+/opt/local/bin/mise ls --global --current
 ```
 
 | 已配置 | 版本及依据 |
