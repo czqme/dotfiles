@@ -52,7 +52,8 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     }
     agent = plistlib.loads(chezmoi("cat", str(home / terminal_agent)).encode())
     assert agent["RunAtLoad"] and agent["LimitLoadToSessionType"] == "Aqua"
-    assert agent["ProgramArguments"] == [str(home / "Library/Application Support/chezmoi/monterey-shortcuts")]
+    assert agent["ProgramArguments"][:2] == ["/bin/sh", "-c"]
+    assert "/usr/bin/open -g -b com.googlecode.iterm2" in agent["ProgramArguments"][2]
     rc = chezmoi("cat", str(home / ".zshrc"))
     assert rc == (src / ".chezmoitemplates/macports.zsh").read_text()
     assert "/opt/local/bin/mise activate zsh" in rc
@@ -71,8 +72,11 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     preview = chezmoi("apply", "--dry-run", "--verbose")
     assert "defaults write com.apple.finder FXPreferredViewStyle -string Nlsv" in preview
     assert "defaults write com.apple.finder ShowStatusBar -bool true" in preview
-    assert 'monterey-shortcuts.m" -o "$build"' in preview
-    assert '"$helper" --caps-lock' in preview
+    assert 'monterey-keyboard.m" -o "$work_dir/keyboard"' in preview
+    assert 'iTerm2-3_6_11.zip' in preview
+    assert 'defaults write "$iterm_bundle" HotkeyCode -int 42' in preview
+    assert 'defaults write "$iterm_bundle" HotkeyModifiers -int 270336' in preview
+    assert 'launchctl bootout "$gui_domain/$label"' in preview
     assert "port -N install zsh" in preview and "brew" not in preview
     assert 'port -N install "$package"' in preview
     assert "git gh neovim ripgrep jq" in preview

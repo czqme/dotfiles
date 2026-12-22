@@ -1,8 +1,5 @@
-#import <AppKit/AppKit.h>
-#import <Carbon/Carbon.h>
+#import <Foundation/Foundation.h>
 #import <IOKit/hid/IOHIDManager.h>
-
-static NSString *const terminalBundleID = @"com.apple.Terminal";
 
 // Monterey's Modifier Keys pane uses vendor and product IDs for this preference.
 static int restoreCapsLock(void) {
@@ -67,48 +64,8 @@ static int restoreCapsLock(void) {
     return EXIT_SUCCESS;
 }
 
-static OSStatus toggleTerminal(EventHandlerCallRef next, EventRef event, void *context) {
-    (void)next;
-    (void)event;
-    (void)context;
+int main(void) {
     @autoreleasepool {
-        NSWorkspace *workspace = NSWorkspace.sharedWorkspace;
-        NSRunningApplication *frontmost = workspace.frontmostApplication;
-        if ([frontmost.bundleIdentifier isEqualToString:terminalBundleID]) {
-            [frontmost hide];
-        } else {
-            NSURL *url = [workspace URLForApplicationWithBundleIdentifier:terminalBundleID];
-            if (!url) return eventNotHandledErr;
-            [workspace openApplicationAtURL:url configuration:[NSWorkspaceOpenConfiguration configuration]
-                          completionHandler:^(NSRunningApplication *application, NSError *error) {
-                (void)application;
-                if (error) NSLog(@"Could not open Terminal: %@", error.localizedDescription);
-            }];
-        }
-    }
-    return noErr;
-}
-
-int main(int argc, const char *argv[]) {
-    @autoreleasepool {
-        if (argc == 2 && strcmp(argv[1], "--caps-lock") == 0) return restoreCapsLock();
-        if (argc != 1) return EXIT_FAILURE;
-
-        [NSApplication.sharedApplication setActivationPolicy:NSApplicationActivationPolicyProhibited];
-        EventTypeSpec pressed = {kEventClassKeyboard, kEventHotKeyPressed};
-        EventHotKeyID id = {0x637a7174, 1};
-        EventHotKeyRef hotkey = NULL;
-        EventTargetRef target = GetEventDispatcherTarget();
-        OSStatus status = InstallEventHandler(target, toggleTerminal, 1, &pressed, NULL, NULL);
-        if (status == noErr) {
-            status = RegisterEventHotKey(kVK_ANSI_Backslash, controlKey, id, target, kEventHotKeyExclusive, &hotkey);
-        }
-        if (status != noErr) {
-            NSLog(@"Could not register Control + backslash (%d). Check for an existing shortcut.", (int)status);
-            return EXIT_FAILURE;
-        }
-        [NSApp run];
-        UnregisterEventHotKey(hotkey);
-        return EXIT_SUCCESS;
+        return restoreCapsLock();
     }
 }

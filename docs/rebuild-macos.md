@@ -34,7 +34,7 @@ mise 当前使用 `latest`，所以能重建工具种类，但不是固定版本
 `.chezmoitemplates/is-macports-zsh` 根据架构和 `sw_vers -productVersion` 判断，匹配 12.x 的所有补丁版本。
 此模式通过 MacPorts 恢复 Zsh、插件和命令行工具，无需挂载 Vault。
 同一次恢复也会设置 Finder 的默认列表视图和状态栏。
-内建键盘会恢复 Caps Lock → 右 Control。按住 Control 再按反斜杠（`\`）会唤起或隐藏系统 Terminal。
+内建键盘会恢复 Caps Lock → 右 Control，iTerm2 会恢复 Control + 反斜杠的全局快捷键。
 如果将来升级 macOS，先检查 `chezmoi managed`，确认是否已切换到完整恢复模式。
 
 先按 [MacPorts 官方说明](https://www.macports.org/install.php) 准备 Command Line Tools
@@ -154,14 +154,15 @@ Ruby 的 Intel 版按项目需求安装，mise 可能需要通过 ruby-build 编
 
 参考：[Apple：更改修饰键行为](https://support.apple.com/guide/mac-help/mchlp1011/mac)。
 
-## Monterey 的 Terminal 快捷键
+## Monterey 的 iTerm2 安装与快捷键
 
-用 iTerm2 原来的组合键 Control + 反斜杠唤起内建 Terminal。Terminal 已在前台时，再按一次会隐藏它。
-首次恢复或辅助程序变化时，chezmoi 用 MacPorts 前置的 Command Line Tools 编译小程序。
-用户级 LaunchAgent 会在图形会话中注册快捷键，并在每次登录时启动。注册不需要辅助功能或输入监控授权。
+已有兼容版本时沿用它。首次安装会下载官网的 iTerm2 3.6.11，验证校验和与开发者签名，
+解压到 `~/Applications/iTerm.app`。该版本需要 macOS 12.4 或更高版本。[iTerm2 下载页](https://iterm2.com/downloads.html)
 
-如果旧机上已有 iTerm2 占用同一组合键，先在 iTerm2 的 Keys → Hotkey 中取消绑定，再注销登录。
-快捷键注册错误记录在 `~/Library/Logs/chezmoi-terminal-hotkey.log`。
+只恢复原来的全局 Control + 反斜杠设置，按一次显示或隐藏 iTerm2 窗口。
+升级时会卸载之前替系统 Terminal 注册快捷键的助手，同一个用户级 LaunchAgent 改为在图形登录后启动 iTerm2。
+如果 iTerm2 在应用配置前已运行，退出再打开一次即可读取新偏好。
+启动错误记录在 `~/Library/Logs/chezmoi-terminal-hotkey.log`。
 
 ## Finder
 

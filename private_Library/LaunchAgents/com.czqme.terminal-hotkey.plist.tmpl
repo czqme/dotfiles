@@ -6,7 +6,9 @@
     <string>com.czqme.terminal-hotkey</string>
     <key>ProgramArguments</key>
     <array>
-        <string>{{ .chezmoi.homeDir | html }}/Library/Application Support/chezmoi/monterey-shortcuts</string>
+        <string>/bin/sh</string>
+        <string>-c</string>
+        <string>app="$HOME/Applications/iTerm.app"; if [ "$(/usr/bin/plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist" 2&gt;/dev/null)" = com.googlecode.iterm2 ]; then exec /usr/bin/open -g "$app"; else exec /usr/bin/open -g -b com.googlecode.iterm2; fi</string>
     </array>
     <key>RunAtLoad</key>
     <true/>

@@ -1,25 +1,66 @@
 #!/bin/bash
 set -euo pipefail
 
-# Rebuild and reload the helper when its source or launch agent changes.
-# Source checksum: {{ include "scripts/monterey-shortcuts.m" | sha256sum }}
+# Reapply the settings when the keyboard helper or launch agent changes.
+# Source checksum: {{ include "scripts/monterey-keyboard.m" | sha256sum }}
 # LaunchAgent checksum: {{ include "private_Library/LaunchAgents/com.czqme.terminal-hotkey.plist.tmpl" | sha256sum }}
-helper_dir="$HOME/Library/Application Support/chezmoi"
-helper="$helper_dir/monterey-shortcuts"
 label=com.czqme.terminal-hotkey
 agent="$HOME/Library/LaunchAgents/$label.plist"
 gui_domain="gui/$(/usr/bin/id -u)"
+iterm_bundle=com.googlecode.iterm2
 
-mkdir -p "$helper_dir" "$HOME/Library/Logs"
-build="$(mktemp "$helper_dir/.monterey-shortcuts.XXXXXXXX")"
-trap 'rm -f "$build"' EXIT
-/usr/bin/clang -fobjc-arc -mmacosx-version-min=12.0 -framework AppKit -framework Carbon -framework IOKit \
-  "$CHEZMOI_SOURCE_DIR/scripts/monterey-shortcuts.m" -o "$build"
-mv -f "$build" "$helper"
+mkdir -p "$HOME/Applications" "$HOME/Library/Logs"
+work_dir="$(mktemp -d "$HOME/Applications/.chezmoi-iterm.XXXXXXXX")"
+trap 'rm -rf "$work_dir"' EXIT
 
-if ! "$helper" --caps-lock; then
-  printf 'Caps Lock mapping needs attention. Continuing with the Terminal shortcut.\n' >&2
+if ! /usr/bin/clang -fobjc-arc -mmacosx-version-min=12.0 -framework Foundation -framework IOKit \
+  "$CHEZMOI_SOURCE_DIR/scripts/monterey-keyboard.m" -o "$work_dir/keyboard" ||
+  ! "$work_dir/keyboard"; then
+  printf 'Caps Lock mapping needs attention. Continuing with iTerm2.\n' >&2
 fi
+
+iterm_app=
+for candidate in "$HOME/Applications/iTerm.app" /Applications/iTerm.app \
+  /Applications/MacPorts/iTerm.app /Applications/MacPorts/iTerm2.app; do
+  if [ -f "$candidate/Contents/Info.plist" ] &&
+    [ "$(/usr/bin/plutil -extract CFBundleIdentifier raw "$candidate/Contents/Info.plist")" = "$iterm_bundle" ]; then
+    min_os="$(/usr/bin/plutil -extract LSMinimumSystemVersion raw "$candidate/Contents/Info.plist" 2>/dev/null || true)"
+    case "$min_os" in
+      10.*|11.*|12.*)
+        iterm_app="$candidate"
+        break
+        ;;
+    esac
+  fi
+done
+
+if [ -z "$iterm_app" ]; then
+  if [ -e "$HOME/Applications/iTerm.app" ] || [ -L "$HOME/Applications/iTerm.app" ]; then
+    printf 'Move the existing ~/Applications/iTerm.app before restoring the Monterey build.\n' >&2
+    exit 1
+  fi
+
+  printf 'Downloading iTerm2 3.6.11 for Monterey.\n'
+  archive="$work_dir/iterm2.zip"
+  /usr/bin/curl -fsSL --retry 2 -o "$archive" https://iterm2.com/downloads/stable/iTerm2-3_6_11.zip
+  checksum="$(/usr/bin/shasum -a 256 "$archive")"
+  if [ "${checksum%% *}" != 36e78c5049560eaa8e122224f6652eb4b229c61cd5e7332d6d25b5c36f7398e7 ]; then
+    printf 'The iTerm2 download did not match the expected checksum.\n' >&2
+    exit 1
+  fi
+  /usr/bin/ditto -x -k "$archive" "$work_dir"
+  /usr/bin/codesign --verify --deep --strict "$work_dir/iTerm.app"
+  /usr/bin/codesign --verify --strict -R='anchor apple generic and identifier "com.googlecode.iterm2" and certificate leaf[subject.OU] = "H7V7XYVQ7D"' \
+    "$work_dir/iTerm.app"
+  /bin/mv -n "$work_dir/iTerm.app" "$HOME/Applications/"
+  test ! -e "$work_dir/iTerm.app"
+fi
+
+# Restore only the app-wide hotkey from the existing iTerm2 preferences.
+/usr/bin/defaults write "$iterm_bundle" HotkeyCode -int 42
+/usr/bin/defaults write "$iterm_bundle" HotkeyChar -int 92
+/usr/bin/defaults write "$iterm_bundle" HotkeyModifiers -int 270336
+/usr/bin/defaults write "$iterm_bundle" Hotkey -bool true
 
 if /bin/launchctl print "$gui_domain" >/dev/null 2>&1; then
   if /bin/launchctl print "$gui_domain/$label" >/dev/null 2>&1; then
@@ -27,5 +68,6 @@ if /bin/launchctl print "$gui_domain" >/dev/null 2>&1; then
   fi
   /bin/launchctl bootstrap "$gui_domain" "$agent"
 else
-  printf 'Terminal shortcut will start at the next graphical login.\n'
+  printf 'iTerm2 will start at the next graphical login.\n'
 fi
+rm -f "$HOME/Library/Application Support/chezmoi/monterey-shortcuts"
