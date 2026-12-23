@@ -43,10 +43,12 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     chezmoi("init")
     targets = set(chezmoi("managed").splitlines())
     terminal_agent = "Library/LaunchAgents/com.czqme.terminal-hotkey.plist"
+    iterm_prefs = ".config/iterm2/com.googlecode.iterm2.plist"
     assert targets == {
         ".chezmoiscripts/81-finder.sh", ".chezmoiscripts/82-monterey-shortcuts.sh",
         ".zshrc", ".chezmoiscripts/macports-zsh.sh", ".chezmoiscripts/macports-tools.sh",
         ".config", ".config/mise", ".config/mise/config.toml",
+        ".config/iterm2", iterm_prefs,
         ".oh-my-zsh", ".oh-my-zsh/oh-my-zsh.sh", ".oh-my-zsh/themes", f".oh-my-zsh/{theme}",
         "Library", "Library/LaunchAgents", terminal_agent,
     }
@@ -59,6 +61,12 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     assert "/opt/local/bin/mise activate zsh" in rc
     assert "ZSH_THEME=robbyrussell" in rc
     subprocess.run(["/bin/zsh", "-fn"], input=rc, text=True, check=True)
+    iterm_config = plistlib.loads(chezmoi("cat", str(home / iterm_prefs)).encode())
+    assert iterm_config["Hotkey"] and iterm_config["HotkeyCode"] == 42
+    assert iterm_config["HotkeyModifiers"] == 270336
+    default_profile = iterm_config["New Bookmarks"][0]
+    assert default_profile["Working Directory"] == str(home)
+    assert default_profile["Normal Font"] == "Monaco 20" and "Background Color" in default_profile
     mise_config = str(home / ".config/mise/config.toml")
     monterey_config = tomllib.loads(chezmoi("cat", mise_config))
     monterey_tools = monterey_config["tools"]
@@ -74,8 +82,8 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     assert "defaults write com.apple.finder ShowStatusBar -bool true" in preview
     assert 'monterey-keyboard.m" -o "$work_dir/keyboard"' in preview
     assert 'iTerm2-3_6_11.zip' in preview
-    assert 'defaults write "$iterm_bundle" HotkeyCode -int 42' in preview
-    assert 'defaults write "$iterm_bundle" HotkeyModifiers -int 270336' in preview
+    assert 'defaults write "$iterm_bundle" PrefsCustomFolder -string "$iterm_config_dir"' in preview
+    assert 'defaults write "$iterm_bundle" LoadPrefsFromCustomFolder -bool true' in preview
     assert 'launchctl bootout "$gui_domain/$label"' in preview
     assert "port -N install zsh" in preview and "brew" not in preview
     assert 'port -N install "$package"' in preview
@@ -99,6 +107,7 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     local_plugin.write_text("# keep my local config\n")
     chezmoi("apply", "--exclude=scripts")
     assert (home / ".oh-my-zsh" / theme).is_file()
+    assert plistlib.loads((home / iterm_prefs).read_bytes()) == iterm_config
     assert local_plugin.read_text() == "# keep my local config\n"
 
     # Other machines retain the full profile. Omit the unrelated remote archives.

@@ -23,6 +23,8 @@ scripts
 !.chezmoiscripts/macports-zsh.sh
 !.chezmoiscripts/macports-tools.sh
 !.config
+!.config/iterm2
+!.config/iterm2/com.googlecode.iterm2.plist
 !.config/mise
 !.config/mise/config.toml
 !Library

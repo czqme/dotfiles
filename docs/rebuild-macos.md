@@ -154,12 +154,15 @@ Ruby 的 Intel 版按项目需求安装，mise 可能需要通过 ruby-build 编
 
 参考：[Apple：更改修饰键行为](https://support.apple.com/guide/mac-help/mchlp1011/mac)。
 
-## Monterey 的 iTerm2 安装与快捷键
+## Monterey 的 iTerm2 安装与偏好
 
 已有兼容版本时沿用它。首次安装会下载官网的 iTerm2 3.6.11，验证校验和与开发者签名，
 解压到 `~/Applications/iTerm.app`。该版本需要 macOS 12.4 或更高版本。[iTerm2 下载页](https://iterm2.com/downloads.html)
 
-只恢复原来的全局 Control + 反斜杠设置，按一次显示或隐藏 iTerm2 窗口。
+chezmoi 将仓库里的 iTerm2 偏好写到 `~/.config/iterm2/com.googlecode.iterm2.plist`，
+恢复颜色、字体、Profile、按键设置和全局 Control + 反斜杠。Profile 的工作目录使用目标 Mac 的用户主目录。
+首次切换配置来源时，已有偏好会先导出到 `~/Library/Application Support/chezmoi/iterm2-prefs.XXXXXXXX/`。
+iTerm2 启动时加载文件，手动修改时使用「Save Now」才会写回。会话状态和 AppSupport 软链接不随 Monterey 恢复。
 升级时会卸载之前替系统 Terminal 注册快捷键的助手，同一个用户级 LaunchAgent 改为在图形登录后启动 iTerm2。
 如果 iTerm2 在应用配置前已运行，退出再打开一次即可读取新偏好。
 启动错误记录在 `~/Library/Logs/chezmoi-terminal-hotkey.log`。

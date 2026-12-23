@@ -1,13 +1,16 @@
 #!/bin/bash
 set -euo pipefail
 
-# Reapply the settings when the keyboard helper or launch agent changes.
+# Reapply the settings when the keyboard helper, launch agent or iTerm2 preferences change.
 # Source checksum: {{ include "scripts/monterey-keyboard.m" | sha256sum }}
 # LaunchAgent checksum: {{ include "private_Library/LaunchAgents/com.czqme.terminal-hotkey.plist.tmpl" | sha256sum }}
+# iTerm2 preferences checksum: {{ include "dot_config/iterm2/com.googlecode.iterm2.plist.tmpl" | sha256sum }}
 label=com.czqme.terminal-hotkey
 agent="$HOME/Library/LaunchAgents/$label.plist"
 gui_domain="gui/$(/usr/bin/id -u)"
 iterm_bundle=com.googlecode.iterm2
+iterm_config_dir="$HOME/.config/iterm2"
+/usr/bin/plutil -lint "$iterm_config_dir/$iterm_bundle.plist"
 
 mkdir -p "$HOME/Applications" "$HOME/Library/Logs"
 work_dir="$(mktemp -d "$HOME/Applications/.chezmoi-iterm.XXXXXXXX")"
@@ -56,11 +59,22 @@ if [ -z "$iterm_app" ]; then
   test ! -e "$work_dir/iTerm.app"
 fi
 
-# Restore only the app-wide hotkey from the existing iTerm2 preferences.
-/usr/bin/defaults write "$iterm_bundle" HotkeyCode -int 42
-/usr/bin/defaults write "$iterm_bundle" HotkeyChar -int 92
-/usr/bin/defaults write "$iterm_bundle" HotkeyModifiers -int 270336
-/usr/bin/defaults write "$iterm_bundle" Hotkey -bool true
+previous_folder="$(/usr/bin/defaults read "$iterm_bundle" PrefsCustomFolder 2>/dev/null || true)"
+load_custom="$(/usr/bin/defaults read "$iterm_bundle" LoadPrefsFromCustomFolder 2>/dev/null || true)"
+if { [ "$previous_folder" != "$iterm_config_dir" ] || [ "$load_custom" != 1 ]; } &&
+  /usr/bin/defaults read "$iterm_bundle" >/dev/null 2>&1; then
+  backup_parent="$HOME/Library/Application Support/chezmoi"
+  mkdir -p "$backup_parent"
+  backup="$(mktemp -d "$backup_parent/iterm2-prefs.XXXXXXXX")"
+  /usr/bin/defaults export "$iterm_bundle" "$backup/$iterm_bundle.plist"
+  printf 'Previous iTerm2 preferences saved to %s\n' "$backup"
+fi
+
+# iTerm2 imports the managed preferences on launch. Mode 1 saves changes only on request.
+/usr/bin/defaults write "$iterm_bundle" PrefsCustomFolder -string "$iterm_config_dir"
+/usr/bin/defaults write "$iterm_bundle" NoSyncNeverRemindPrefsChangesLostForFile_selection -int 1
+/usr/bin/defaults write "$iterm_bundle" NoSyncNeverRemindPrefsChangesLostForFile -bool true
+/usr/bin/defaults write "$iterm_bundle" LoadPrefsFromCustomFolder -bool true
 
 if /bin/launchctl print "$gui_domain" >/dev/null 2>&1; then
   if /bin/launchctl print "$gui_domain/$label" >/dev/null 2>&1; then
