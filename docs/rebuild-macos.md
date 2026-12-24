@@ -37,6 +37,7 @@ mise 当前使用 `latest`，所以能重建工具种类，但不是固定版本
 内建键盘会恢复 Caps Lock → 右 Control，iTerm2 会恢复 Control + 反斜杠的全局快捷键。
 Sublime Text 4 会读到仓库中的用户偏好，包括主题、字号和编辑设置。
 chezmoi 管理 `~/Library/Application Support/Sublime Text/Packages/User/Preferences.sublime-settings`，应用本体通过官网安装。
+应用放入 `/Applications` 或 `~/Applications` 后，在新开的 Zsh 窗口里可以用 `subl .` 打开当前目录。[Sublime Text 命令行文档](https://www.sublimetext.com/docs/command_line.html#mac)
 如果将来升级 macOS，先检查 `chezmoi managed`，确认是否已切换到完整恢复模式。
 
 先按 [MacPorts 官方说明](https://www.macports.org/install.php) 准备 Command Line Tools

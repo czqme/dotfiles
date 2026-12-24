@@ -64,6 +64,8 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     assert rc == (src / ".chezmoitemplates/macports.zsh").read_text()
     assert "/opt/local/bin/mise activate zsh" in rc
     assert "ZSH_THEME=robbyrussell" in rc
+    assert '"$HOME/Applications/Sublime Text.app/Contents/SharedSupport/bin"' in rc
+    assert '"/Applications/Sublime Text.app/Contents/SharedSupport/bin"' in rc
     subprocess.run(["/bin/zsh", "-fn"], input=rc, text=True, check=True)
     iterm_config = plistlib.loads(chezmoi("cat", str(home / iterm_prefs)).encode())
     assert iterm_config["Hotkey"] and iterm_config["HotkeyCode"] == 42

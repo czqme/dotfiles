@@ -3,6 +3,12 @@ typeset -U path fpath
 path=(/opt/local/bin /opt/local/sbin $path)
 fpath=(/opt/local/share/zsh/site-functions $fpath)
 
+# Sublime Text ships its own subl executable inside the application bundle.
+path+=(
+  "$HOME/Applications/Sublime Text.app/Contents/SharedSupport/bin"
+  "/Applications/Sublime Text.app/Contents/SharedSupport/bin"
+)
+
 if [[ -r "$HOME/.oh-my-zsh/oh-my-zsh.sh" ]]; then
   export ZSH="$HOME/.oh-my-zsh"
   zstyle ':omz:update' mode disabled
