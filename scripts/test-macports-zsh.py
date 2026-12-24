@@ -44,6 +44,8 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     targets = set(chezmoi("managed").splitlines())
     terminal_agent = "Library/LaunchAgents/com.czqme.terminal-hotkey.plist"
     iterm_prefs = ".config/iterm2/com.googlecode.iterm2.plist"
+    sublime_user_dir = Path("Library/Application Support/Sublime Text/Packages/User")
+    sublime_prefs = sublime_user_dir / "Preferences.sublime-settings"
     assert targets == {
         ".chezmoiscripts/81-finder.sh", ".chezmoiscripts/82-monterey-shortcuts.sh",
         ".zshrc", ".chezmoiscripts/macports-zsh.sh", ".chezmoiscripts/macports-tools.sh",
@@ -51,6 +53,8 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
         ".config/iterm2", iterm_prefs,
         ".oh-my-zsh", ".oh-my-zsh/oh-my-zsh.sh", ".oh-my-zsh/themes", f".oh-my-zsh/{theme}",
         "Library", "Library/LaunchAgents", terminal_agent,
+        str(sublime_prefs), *(str(parent) for parent in sublime_user_dir.parents if parent != Path(".")),
+        str(sublime_user_dir),
     }
     agent = plistlib.loads(chezmoi("cat", str(home / terminal_agent)).encode())
     assert agent["RunAtLoad"] and agent["LimitLoadToSessionType"] == "Aqua"
@@ -105,9 +109,15 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     custom.mkdir(parents=True)
     local_plugin = custom / "local.zsh"
     local_plugin.write_text("# keep my local config\n")
+    local_keymap = home / sublime_user_dir / "Default (OSX).sublime-keymap"
+    local_keymap.parent.mkdir(parents=True)
+    local_keymap.write_text("[]\n")
     chezmoi("apply", "--exclude=scripts")
     assert (home / ".oh-my-zsh" / theme).is_file()
     assert plistlib.loads((home / iterm_prefs).read_bytes()) == iterm_config
+    assert (home / sublime_prefs).read_text() == chezmoi("cat", str(home / sublime_prefs))
+    assert '"font_size": 26' in (home / sublime_prefs).read_text()
+    assert local_keymap.read_text() == "[]\n"
     assert local_plugin.read_text() == "# keep my local config\n"
 
     # Other machines retain the full profile. Omit the unrelated remote archives.

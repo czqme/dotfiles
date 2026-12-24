@@ -12,7 +12,7 @@ scripts
 .local/bin/spotlight-volumes
 {{ end }}
 {{ if includeTemplate "is-macports-zsh" . }}
-# Monterey: restore the shell, MacPorts tools, mise profile and Finder preferences.
+# Monterey: restore compatible tools and selected macOS and app preferences.
 **
 !.zshrc
 !.oh-my-zsh
@@ -28,6 +28,11 @@ scripts
 !.config/mise
 !.config/mise/config.toml
 !Library
+!Library/Application Support
+!Library/Application Support/Sublime Text
+!Library/Application Support/Sublime Text/Packages
+!Library/Application Support/Sublime Text/Packages/User
+!Library/Application Support/Sublime Text/Packages/User/Preferences.sublime-settings
 !Library/LaunchAgents
 !Library/LaunchAgents/com.czqme.terminal-hotkey.plist
 {{ else }}

@@ -35,6 +35,8 @@ mise 当前使用 `latest`，所以能重建工具种类，但不是固定版本
 此模式通过 MacPorts 恢复 Zsh、插件和命令行工具，无需挂载 Vault。
 同一次恢复也会设置 Finder 的默认列表视图和状态栏。
 内建键盘会恢复 Caps Lock → 右 Control，iTerm2 会恢复 Control + 反斜杠的全局快捷键。
+Sublime Text 4 会读到仓库中的用户偏好，包括主题、字号和编辑设置。
+chezmoi 管理 `~/Library/Application Support/Sublime Text/Packages/User/Preferences.sublime-settings`，应用本体通过官网安装。
 如果将来升级 macOS，先检查 `chezmoi managed`，确认是否已切换到完整恢复模式。
 
 先按 [MacPorts 官方说明](https://www.macports.org/install.php) 准备 Command Line Tools
