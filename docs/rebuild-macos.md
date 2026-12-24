@@ -72,9 +72,10 @@ Monterey 会保留 `~/.oh-my-zsh` 中未由发行包管理的本地文件，自�
 MacPorts 用 `port -N install` 跳过常规安装确认。sudo 仍可能要求管理员密码，已有配置有冲突时由 chezmoi 提示。
 处理安装报错后重跑 `chezmoi apply` 即可重试。
 
-脚本遇到 `~/.zshrc` 符号链接或特殊文件时会停止。首次接管内容不同的普通文件时，
+脚本遇到 `~/.zshrc` 符号链接或特殊文件时会停止。首次接管或更新内容不同的普通文件时，
 原件先复制到终端显示的 `~/.zshrc-backup.XXXXXXXX/.zshrc`，再由 chezmoi 写入模板。
-日常在源目录修改 `.chezmoitemplates/macports.zsh` 后执行 `chezmoi apply`。
+共用 Zsh 设置维护在 `dot_zshrc.tmpl`。模板按系统和版本选择路径与插件。
+日常修改模板后执行 `chezmoi apply`。
 使用 Git 远端时，`chezmoi update` 可拉取并应用已推送的配置。
 
 在刚切换的窗口用 `ps -p $$ -o command=` 确认当前进程，输入 `port ` 后按 Tab 检查补全，

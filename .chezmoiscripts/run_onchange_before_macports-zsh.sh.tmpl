@@ -16,7 +16,15 @@ if [ -L "$target_rc" ] || { [ -e "$target_rc" ] && [ ! -f "$target_rc" ]; }; the
   exit 1
 fi
 
-sudo /opt/local/bin/port -N install zsh zsh-autosuggestions zsh-completions zsh-syntax-highlighting
+missing_ports=()
+for package in zsh zsh-autosuggestions zsh-completions zsh-syntax-highlighting; do
+  if ! /opt/local/bin/port -q installed "$package" | /usr/bin/grep -E ' \(active\)$' >/dev/null; then
+    missing_ports+=("$package")
+  fi
+done
+if [ "${#missing_ports[@]}" -gt 0 ]; then
+  sudo /opt/local/bin/port -N install "${missing_ports[@]}"
+fi
 /opt/local/bin/zsh --version
 for file in zsh/site-functions/_port zsh-autosuggestions/zsh-autosuggestions.zsh \
             zsh-syntax-highlighting/zsh-syntax-highlighting.zsh; do
@@ -26,9 +34,12 @@ for file in zsh/site-functions/_port zsh-autosuggestions/zsh-autosuggestions.zsh
   fi
 done
 
-# Keep the pre-chezmoi file on first adoption. Only chezmoi writes ~/.zshrc.
-if [ -f "$target_rc" ] && ! cmp -s "$target_rc" "$CHEZMOI_SOURCE_DIR/.chezmoitemplates/macports.zsh"; then
-  backup="$(mktemp -d "$HOME/.zshrc-backup.XXXXXXXX")"
-  cp -p "$target_rc" "$backup/.zshrc"
-  printf 'Previous .zshrc saved to %s/.zshrc\n' "$backup"
+# Only chezmoi writes ~/.zshrc. Save the previous version if it differs.
+if [ -f "$target_rc" ]; then
+  current_checksum="$(/usr/bin/shasum -a 256 < "$target_rc")"
+  if [ "${current_checksum%% *}" != "{{ includeTemplate "dot_zshrc.tmpl" . | sha256sum }}" ]; then
+    backup="$(mktemp -d "$HOME/.zshrc-backup.XXXXXXXX")"
+    cp -p "$target_rc" "$backup/.zshrc"
+    printf 'Previous .zshrc saved to %s/.zshrc\n' "$backup"
+  fi
 fi

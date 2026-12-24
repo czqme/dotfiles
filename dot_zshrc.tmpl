@@ -1,16 +1,27 @@
-{{ if includeTemplate "is-macports-zsh" . -}}
-{{ include ".chezmoitemplates/macports.zsh" -}}
+{{ $monterey := includeTemplate "is-macports-zsh" . -}}
+{{ if $monterey -}}
+typeset -U path fpath
+path=(/opt/local/bin /opt/local/sbin $path)
+fpath=(/opt/local/share/zsh/site-functions $fpath)
 {{ else -}}
 # If you come from bash you might have to change your $PATH.
 # Haskell GHCup package manager
 export PATH=$HOME/.ghcup/bin:$PATH
 
-export PATH=$PATH:$HOME/.local/bin
-
 export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
 
 # plsql
 export PATH="/usr/local/opt/libpq/bin:$PATH"
+{{ end -}}
+
+path+=("$HOME/.local/bin")
+{{ if eq .chezmoi.os "darwin" -}}
+# Sublime Text ships its own subl executable inside the application bundle.
+path+=(
+  "$HOME/Applications/Sublime Text.app/Contents/SharedSupport/bin"
+  "/Applications/Sublime Text.app/Contents/SharedSupport/bin"
+)
+{{ end -}}
 
 # Path to your oh-my-zsh installation.
 export ZSH="$HOME/.oh-my-zsh"
@@ -33,14 +44,6 @@ ZSH_THEME="robbyrussell"
 # Uncomment the following line to use hyphen-insensitive completion.
 # Case-sensitive completion must be off. _ and - will be interchangeable.
 # HYPHEN_INSENSITIVE="true"
-
-# Uncomment one of the following lines to change the auto-update behavior
-# zstyle ':omz:update' mode disabled  # disable automatic updates
-# zstyle ':omz:update' mode auto      # update automatically without asking
-# zstyle ':omz:update' mode reminder  # just remind me to update when it's time
-
-# Uncomment the following line to change how often to auto-update (in days).
-# zstyle ':omz:update' frequency 13
 
 # Uncomment the following line if pasting URLs and other text is messed up.
 # DISABLE_MAGIC_FUNCTIONS="true"
@@ -76,21 +79,31 @@ ZSH_THEME="robbyrussell"
 # Would you like to use another custom folder than $ZSH/custom?
 # ZSH_CUSTOM=/path/to/new-custom-folder
 
-# close zsh auto update
-DISABLE_AUTO_UPDATE=true
+# chezmoi manages Oh My Zsh updates.
+zstyle ':omz:update' mode disabled
 
-# Which plugins would you like to load?
-# Standard plugins can be found in $ZSH/plugins/
-# Custom plugins may be added to $ZSH_CUSTOM/plugins/
-# Example format: plugins=(rails git textmate ruby lighthouse)
-# Add wisely, as too many plugins slow down shell startup.
+{{ if $monterey -}}
+# MacPorts supplies the other plugins. Load them after shell initialization.
+plugins=(git)
+{{ else -}}
 plugins=(git zsh-autosuggestions zsh-syntax-highlighting fzf)
 
 # zsh-completions config
-fpath+=${ZSH_CUSTOM:-${ZSH:-~/.oh-my-zsh}/custom}/plugins/zsh-completions/src
+fpath+=${ZSH_CUSTOM:-$ZSH/custom}/plugins/zsh-completions/src
+{{ end -}}
 
-source $ZSH/oh-my-zsh.sh
+if [[ -r "$ZSH/oh-my-zsh.sh" ]]; then
+  source "$ZSH/oh-my-zsh.sh"
+else
+  HISTFILE="$HOME/.zsh_history"
+  HISTSIZE=10000
+  SAVEHIST=10000
+  setopt append_history hist_ignore_dups
+  autoload -Uz compinit
+  compinit
+fi
 
+{{ if not $monterey -}}
 # User configuration
 
 # brew Brewfile path
@@ -114,16 +127,9 @@ export COLIMA_HOME=/Volumes/Vault/colima/
 # You may need to manually set your language environment
 # export LANG=en_US.UTF-8
 
-# Preferred editor for local and remote sessions
-# if [[ -n $SSH_CONNECTION ]]; then
-#   export EDITOR='vim'
-# else
-#   export EDITOR='mvim'
-# fi
-export EDITOR='nvim'
-
 export LANG=en_US.UTF-8 
 export LC_ALL=en_US.UTF-8
+{{ end -}}
 
 # Compilation flags
 # export ARCHFLAGS="-arch x86_64"
@@ -138,15 +144,16 @@ export LC_ALL=en_US.UTF-8
 # alias ohmyzsh="mate ~/.oh-my-zsh"
 
 # use neovim to replace vim/vi
+export EDITOR='nvim'
 alias vim="nvim"
 alias vi="nvim"
+alias zj="zellij"
+alias cz="chezmoi"
 
+{{ if not $monterey -}}
 # exercism alias
 alias em="exercism"
-alias zj="zellij"
 
-# chezmoi alias
-alias cz="chezmoi"
 alias brew-restore="brew bundle --no-upgrade --file"
 alias brew-backup="brew bundle dump -f --file"
 
@@ -155,12 +162,25 @@ alias yolo="claude --dangerously-skip-permissions"
 
 # git commit
 # git commit --amend --no-edit --date="$(date)"
+{{ end -}}
 
-# mise
-eval "$(mise activate zsh)"
+if (( $+commands[mise] )); then
+  eval "$(mise activate zsh)"
+fi
+if (( $+commands[zoxide] )); then
+  eval "$(zoxide init zsh --cmd cd)"
+fi
 
-eval "$(zoxide init zsh --cmd cd)"
-
+{{ if $monterey -}}
+if [[ -t 0 && -x /opt/local/bin/fzf && -r /opt/local/share/fzf/shell/completion.zsh &&
+      -r /opt/local/share/fzf/shell/key-bindings.zsh ]]; then
+  source /opt/local/share/fzf/shell/completion.zsh
+  source /opt/local/share/fzf/shell/key-bindings.zsh
+fi
+source /opt/local/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+# Load after all other ZLE widgets.
+source /opt/local/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+{{ else -}}
 # oMLX: CLI shim path begin
 case ":$PATH:" in
   *":$HOME/.omlx/bin:"*) ;;

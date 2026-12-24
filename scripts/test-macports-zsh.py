@@ -1,4 +1,5 @@
 """Exercise chezmoi's target selection without invoking installers or the network."""
+import hashlib
 import io
 import json
 import os
@@ -61,9 +62,10 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     assert agent["ProgramArguments"][:2] == ["/bin/sh", "-c"]
     assert "/usr/bin/open -g -b com.googlecode.iterm2" in agent["ProgramArguments"][2]
     rc = chezmoi("cat", str(home / ".zshrc"))
-    assert rc == (src / ".chezmoitemplates/macports.zsh").read_text()
-    assert "/opt/local/bin/mise activate zsh" in rc
-    assert "ZSH_THEME=robbyrussell" in rc
+    assert "mise activate zsh" in rc and "zoxide init zsh" in rc
+    assert "plugins=(git)" in rc and "/opt/local/share/zsh/site-functions" in rc
+    assert "brew-restore" not in rc and "/opt/homebrew/" not in rc
+    assert 'ZSH_THEME="robbyrussell"' in rc
     assert '"$HOME/Applications/Sublime Text.app/Contents/SharedSupport/bin"' in rc
     assert '"/Applications/Sublime Text.app/Contents/SharedSupport/bin"' in rc
     subprocess.run(["/bin/zsh", "-fn"], input=rc, text=True, check=True)
@@ -91,7 +93,9 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
     assert 'defaults write "$iterm_bundle" PrefsCustomFolder -string "$iterm_config_dir"' in preview
     assert 'defaults write "$iterm_bundle" LoadPrefsFromCustomFolder -bool true' in preview
     assert 'launchctl bootout "$gui_domain/$label"' in preview
-    assert "port -N install zsh" in preview and "brew" not in preview
+    assert "for package in zsh zsh-autosuggestions zsh-completions zsh-syntax-highlighting" in preview
+    assert 'port -N install "${missing_ports[@]}"' in preview and "brew" not in preview
+    assert hashlib.sha256(rc.encode()).hexdigest() in preview
     assert 'port -N install "$package"' in preview
     assert "git gh neovim ripgrep jq" in preview
     assert "fzf tmux tree htop wget" in preview
@@ -131,7 +135,12 @@ with tempfile.TemporaryDirectory(prefix="chezmoi-monterey-") as tmp:
         assert ".chezmoiscripts/macports-zsh.sh" not in targets
         assert ".chezmoiscripts/macports-tools.sh" not in targets
         assert ".chezmoiscripts/82-monterey-shortcuts.sh" not in targets and terminal_agent not in targets
-        assert "mise activate zsh" in chezmoi("cat", str(home / ".zshrc"), arch=arch)
+        default_rc = chezmoi("cat", str(home / ".zshrc"), arch=arch)
+        assert "mise activate zsh" in default_rc and "zoxide init zsh" in default_rc
+        assert "plugins=(git zsh-autosuggestions zsh-syntax-highlighting fzf)" in default_rc
+        assert "/opt/local/share/zsh/site-functions" not in default_rc
+        assert default_rc.count('"/Applications/Sublime Text.app/Contents/SharedSupport/bin"') == 1
+        subprocess.run(["/bin/zsh", "-fn"], input=default_rc, text=True, check=True)
         default_tools = tomllib.loads(chezmoi("cat", mise_config, arch=arch))["tools"]
         assert default_tools["node"] == "latest" and default_tools["bun"] == "latest"
     print("PASS Intel Monterey and default chezmoi profiles")
